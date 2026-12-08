@@ -169,22 +169,27 @@ correspondente no playbook.
 
 ## Resultados
 
-> Esta seção é preenchida depois de rodar `/refactor-arch` nos três projetos. Cada campo pendente
-> está marcado `_a preencher após a execução_`.
+> Resultados da execução de `/refactor-arch` nos três projetos. Cada refatoração foi conferida de
+> forma independente, comparando a aplicação original com a refatorada nas mesmas chamadas.
 
 ### Findings da auditoria por severidade
 
 | Severidade | Projeto 1 (code-smells-project) | Projeto 2 (ecommerce-api-legacy) | Projeto 3 (task-manager-api) |
 |---|---|---|---|
-| CRITICAL | 4 | 3 | _a preencher após a execução_ |
-| HIGH | 3 | 5 | _a preencher após a execução_ |
-| MEDIUM | 5 | 5 | _a preencher após a execução_ |
-| LOW | 6 | 4 | _a preencher após a execução_ |
-| **Total** | **18** | **17** | _a preencher após a execução_ |
+| CRITICAL | 4 | 3 | 3 |
+| HIGH | 3 | 5 | 2 |
+| MEDIUM | 5 | 5 | 6 (5 efetivos¹) |
+| LOW | 6 | 4 | 6 |
+| **Total** | **18** | **17** | **17** (16 efetivos¹) |
+
+¹ No projeto 3, o achado MEDIUM de "linhas órfãs ao apagar categoria" foi um falso positivo: o
+`backref` do SQLAlchemy já anula o `category_id` das tasks quando a categoria é apagada. A própria
+skill detectou isso na linha de base da Fase 3, não alterou o comportamento e registrou a errata
+no fim do relatório.
 
 Relatórios completos: [`reports/audit-project-1.md`](reports/audit-project-1.md),
-[`reports/audit-project-2.md`](reports/audit-project-2.md) e `reports/audit-project-3.md`
-(projeto 3: _a preencher após a execução_).
+[`reports/audit-project-2.md`](reports/audit-project-2.md) e
+[`reports/audit-project-3.md`](reports/audit-project-3.md).
 
 ### Estrutura antes e depois
 
@@ -258,7 +263,22 @@ task-manager-api/
 └── utils/       # helpers (parte sem uso)
 ```
 
-Depois: _a preencher após a execução_
+Depois (35 arquivos Python em camadas, 1.402 linhas):
+
+```text
+task-manager-api/
+├── app.py            # create_app() e run(); host/porta/debug da config
+├── config.py         # único leitor do ambiente (.env); SECRET_KEY obrigatória, SMTP só quando usado
+├── database.py       # instância do db + commit com rollback e log
+├── seed.py           # senha via SEED_USER_PASSWORD ou aleatória
+├── .env.example      # variáveis com placeholders
+├── models/           # task, user, category: to_dict sem password, hash com salt, is_overdue()
+├── services/         # task, user, category, report, auth (token assinado), notification
+├── controllers/      # task, user, category, report, system: entrada → serviço → resposta
+├── routes/           # um blueprint por recurso (category_routes e system_routes novos)
+├── middlewares/      # auth.py (Bearer + admin, 401/403) e error_handler.py
+└── utils/            # constants, validators, errors e helpers (utc_now, percentual)
+```
 
 ### Checklist de validação do enunciado
 
@@ -266,25 +286,25 @@ Para cada projeto, o checklist abaixo (do enunciado) é preenchido ao final da e
 
 | Item | Projeto 1 | Projeto 2 | Projeto 3 |
 |---|---|---|---|
-| Fase 1: linguagem detectada | ✓ Python | ✓ JavaScript (Node.js) | _a preencher após a execução_ |
-| Fase 1: framework detectado | ✓ Flask 3.1.1 | ✓ Express 4 | _a preencher após a execução_ |
-| Fase 1: domínio descrito | ✓ e-commerce (produtos, usuários, pedidos) | ✓ LMS com checkout | _a preencher após a execução_ |
-| Fase 1: número de arquivos analisados | ✓ 4 | ✓ 3 | _a preencher após a execução_ |
-| Fase 2: relatório segue o template | ✓ | ✓ | _a preencher após a execução_ |
-| Fase 2: arquivo e linhas exatos | ✓ (conferidos por amostragem) | ✓ (todas as citações conferidas) | _a preencher após a execução_ |
-| Fase 2: ordenado CRITICAL a LOW | ✓ | ✓ | _a preencher após a execução_ |
-| Fase 2: mínimo de 5 findings | ✓ 18 | ✓ 17 | _a preencher após a execução_ |
-| Fase 2: APIs deprecated detectadas | ✓ busca feita, nenhuma no projeto | ✓ callbacks do `sqlite3` | _a preencher após a execução_ |
-| Fase 2: pausa antes da Fase 3 | ✓ | ✓ | _a preencher após a execução_ |
-| Fase 3: estrutura MVC | ✓ | ✓ | _a preencher após a execução_ |
-| Fase 3: configuração extraída | ✓ `config.py` + `.env.example` | ✓ `src/config/` + `.env.example` | _a preencher após a execução_ |
-| Fase 3: models criados | ✓ 5 models | ✓ 6 models | _a preencher após a execução_ |
-| Fase 3: views/routes separadas | ✓ 5 blueprints | ✓ 3 arquivos de rotas | _a preencher após a execução_ |
-| Fase 3: controllers com o fluxo | ✓ 5 controllers + 4 services | ✓ 3 controllers + 4 services | _a preencher após a execução_ |
-| Fase 3: error handling centralizado | ✓ `middlewares/error_handler.py` | ✓ `middlewares/errorHandler.js` | _a preencher após a execução_ |
-| Fase 3: entry point claro | ✓ `app.py` (`create_app`) | ✓ `src/server.js` | _a preencher após a execução_ |
-| Fase 3: aplicação inicia sem erros | ✓ | ✓ | _a preencher após a execução_ |
-| Fase 3: endpoints originais respondem | ✓ 19 rotas; diferenças só nas breaking changes | ✓ 3 rotas; diferenças só nas breaking changes | _a preencher após a execução_ |
+| Fase 1: linguagem detectada | ✓ Python | ✓ JavaScript (Node.js) | ✓ Python |
+| Fase 1: framework detectado | ✓ Flask 3.1.1 | ✓ Express 4 | ✓ Flask 3.0 + SQLAlchemy |
+| Fase 1: domínio descrito | ✓ e-commerce (produtos, usuários, pedidos) | ✓ LMS com checkout | ✓ Task Manager |
+| Fase 1: número de arquivos analisados | ✓ 4 | ✓ 3 | ✓ 15 |
+| Fase 2: relatório segue o template | ✓ | ✓ | ✓ |
+| Fase 2: arquivo e linhas exatos | ✓ (conferidos por amostragem) | ✓ (todas as citações conferidas) | ✓ (1 falso positivo de comportamento, com errata) |
+| Fase 2: ordenado CRITICAL a LOW | ✓ | ✓ | ✓ |
+| Fase 2: mínimo de 5 findings | ✓ 18 | ✓ 17 | ✓ 17 (16 efetivos) |
+| Fase 2: APIs deprecated detectadas | ✓ busca feita, nenhuma no projeto | ✓ callbacks do `sqlite3` | ✓ `Query.get()`, `datetime.utcnow()` |
+| Fase 2: pausa antes da Fase 3 | ✓ | ✓ | ✓ |
+| Fase 3: estrutura MVC | ✓ | ✓ | ✓ |
+| Fase 3: configuração extraída | ✓ `config.py` + `.env.example` | ✓ `src/config/` + `.env.example` | ✓ `config.py` + `.env.example` |
+| Fase 3: models criados | ✓ 5 models | ✓ 6 models | ✓ 3 models (preservados) |
+| Fase 3: views/routes separadas | ✓ 5 blueprints | ✓ 3 arquivos de rotas | ✓ 5 blueprints |
+| Fase 3: controllers com o fluxo | ✓ 5 controllers + 4 services | ✓ 3 controllers + 4 services | ✓ 5 controllers + 6 services |
+| Fase 3: error handling centralizado | ✓ `middlewares/error_handler.py` | ✓ `middlewares/errorHandler.js` | ✓ `middlewares/error_handler.py` |
+| Fase 3: entry point claro | ✓ `app.py` (`create_app`) | ✓ `src/server.js` | ✓ `app.py` (`create_app`) |
+| Fase 3: aplicação inicia sem erros | ✓ | ✓ | ✓ |
+| Fase 3: endpoints originais respondem | ✓ 19 rotas; diferenças só nas breaking changes | ✓ 3 rotas; diferenças só nas breaking changes | ✓ 22 rotas; diferenças só nas breaking changes |
 
 ### Logs e screenshots das aplicações rodando
 
@@ -317,7 +337,19 @@ O cartão sai mascarado e a chave do gateway não aparece; no original, o `conso
 imprimia o número completo e a chave. Sem `PAYMENT_GATEWAY_KEY`, o boot sai com
 `Falha ao iniciar: Variável de ambiente obrigatória ausente: PAYMENT_GATEWAY_KEY` e código 1.
 
-Projeto 3: _a preencher após a execução_.
+**Projeto 3** — boot da versão refatorada com `SECRET_KEY` fictícia e cópia do banco:
+
+```text
+INFO __main__: Servidor iniciado em http://127.0.0.1:5000
+ * Debug mode: off
+"GET /health HTTP/1.1" 200 -
+"GET /tasks HTTP/1.1" 200 -
+WARNING middlewares.auth: Acesso negado sem token válido: DELETE /users/2
+"DELETE /users/2 HTTP/1.1" 401 -
+```
+
+Com o token de admin obtido em `POST /login` (senha antiga do seed, ainda em MD5 no banco e
+convertida no primeiro login), o mesmo `DELETE` responde 200.
 
 ### Observações por stack
 
@@ -338,7 +370,15 @@ Projeto 3: _a preencher após a execução_.
   qual callback terminava primeiro. Em 9 chamadas iguais contra as duas versões, status,
   content-type e corpo coincidem; `card` ou `pwd` numérico, que derrubavam o processo, agora
   respondem 400. Senha com `crypto.scrypt` e salt, sem dependência nova.
-- Python/Flask com SQLAlchemy (projeto 3): _a preencher após a execução_
+- Python/Flask com SQLAlchemy (projeto 3): por já ser parcialmente em camadas, a skill preservou
+  `models/` e `routes/` e moveu as regras para `services/`, com controllers entre as rotas e os
+  serviços. As APIs obsoletas `Model.query.get()` e `datetime.utcnow()` viraram
+  `db.session.get()` e `datetime.now(timezone.utc)` (via helper que mantém o formato das datas).
+  Como o projeto já tinha login, o token falso virou um token assinado com expiração
+  (`itsdangerous`, que já vem com o Flask) e `DELETE /users` e a atribuição de role admin/manager
+  passaram a exigir Bearer de admin. Em 31 chamadas iguais contra as duas versões, 20 respostas
+  saíram idênticas inclusive nos valores; as demais diferem só em timestamps e nas breaking
+  changes (`password` fora das respostas, 400 JSON no lugar de 500 HTML, 401 sem token).
 
 ## Como Executar
 
@@ -372,11 +412,19 @@ cd task-manager-api
 python -m venv .venv
 source .venv/Scripts/activate      # Linux/macOS: source .venv/bin/activate
 pip install -r requirements.txt
-python seed.py
+SECRET_KEY=<chave-local> SEED_USER_PASSWORD=<senha-local> python seed.py
 cd ..
 ```
 
 `.venv/`, `node_modules/`, `*.db` e `__pycache__/` já estão no `.gitignore`.
+
+Os três projetos deste repositório **já estão refatorados**. Para rodar a skill sobre o código
+legado original, crie uma cópia de trabalho no commit anterior às refatorações e siga os passos
+acima dentro dela (o seed do projeto 3 legado roda só com `python seed.py`):
+
+```bash
+git worktree add ../refactor-legado 89e46d1
+```
 
 ### Executar a skill
 
@@ -414,9 +462,12 @@ SECRET_KEY=<chave-local> ADMIN_TOKEN=<token-local> SEED_USER_PASSWORD=<senha-loc
 curl http://localhost:5000/health
 cd ..
 
-# Projeto 3 (porta 5000)
-python app.py &
+# Projeto 3 refatorado (porta 5000): SECRET_KEY é obrigatória; a lista completa está em
+# task-manager-api/.env.example (as rotas admin pedem Authorization: Bearer <token do login>).
+cd task-manager-api
+SECRET_KEY=<chave-local> python app.py &
 curl http://localhost:5000/health
+cd ..
 
 # Projeto 2 refatorado (porta 3000): PAYMENT_GATEWAY_KEY e ADMIN_TOKEN são obrigatórios.
 # Exemplos de requisição em api.http (as rotas admin pedem o header X-Admin-Token).
