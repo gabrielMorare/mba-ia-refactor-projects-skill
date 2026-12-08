@@ -77,12 +77,274 @@ Já separado em `models/`, `routes/`, `services/` e `utils/`, mas com regra de n
 
 ## Construção da Skill
 
-> Preenchida na wave 5.
+### Fluxo das 3 fases
+
+```mermaid
+flowchart TD
+    A["/refactor-arch [relatorio.md]"] --> F1["Fase 1 - Análise (só leitura)"]
+    F1 -->|"stack, domínio, arquitetura, endpoints"| F2["Fase 2 - Auditoria (só leitura)"]
+    F2 -->|"relatório por severidade com arquivo:linha"| P{"Proceed with refactoring (Phase 3)? [y/n]"}
+    P -->|"n ou qualquer outra resposta"| E["Fim: nenhum arquivo alterado"]
+    P -->|"y"| F3["Fase 3 - Refatoração para MVC"]
+    F3 --> B0["Linha de base da app original"]
+    B0 --> R["Refatorar conforme o playbook"]
+    R --> V["Validar: boot, endpoints, escrita, anti-patterns, encerrar árvore de processos"]
+```
+
+### Decisões de design do `SKILL.md`
+
+- **Roteiro enxuto, conhecimento em `references/`.** O `SKILL.md` só diz o que fazer em cada fase e
+  quais regras nunca se quebram; o detalhe fica em cinco arquivos de referência. Isso é
+  *progressive disclosure*: cada fase manda ler a sua referência **no início da fase**, então a
+  Fase 1 não carrega o playbook de refatoração e o contexto fica pequeno até a hora de usar.
+- **`disable-model-invocation: true`.** A skill altera dezenas de arquivos e sobe processos na
+  máquina; ela só roda quando o usuário digita `/refactor-arch`, nunca por decisão do modelo ao
+  achar que a conversa "parece" pedir refatoração. O `argument-hint` documenta o argumento
+  opcional: o caminho do `.md` onde o relatório da Fase 2 é gravado.
+- **Pausa obrigatória como regra inviolável.** Depois do relatório, a skill pergunta
+  `Proceed with refactoring (Phase 3)? [y/n]` e para. Só "y" libera a escrita; as Fases 1 e 2 não
+  escrevem no projeto, não sobem a aplicação e não instalam dependências.
+- **Contrato HTTP preservado.** A Fase 3 começa por uma linha de base (sobe a app original e
+  registra status e chaves de cada endpoint seguro) e termina comparando todos os endpoints com
+  ela. Mudança de comportamento só entra se estiver em "Breaking changes propostos" e o "y"
+  a cobrir.
+- **Segurança do próprio processo.** Nada de segredo, hash ou CPF em log ou relatório (valores
+  mascarados), nada de `git commit` pela skill, testes de escrita só contra banco temporário.
+
+### Arquivos de referência
+
+| Arquivo | Para quê |
+|---|---|
+| `references/project-analysis.md` | Heurísticas da Fase 1: detectar linguagem, framework, banco, endpoints e arquitetura atual lendo o código |
+| `references/anti-patterns-catalog.md` | Catálogo AP-01..AP-18 com severidade, sinais de detecção e correção (Fase 2) |
+| `references/audit-report-template.md` | Formato exato do relatório da Fase 2 (`ARCHITECTURE AUDIT REPORT`, `Summary`, `Findings`) |
+| `references/mvc-guidelines.md` | Camadas Model, View/Routes e Controller, regras de ouro e checklist da Fase 3 |
+| `references/refactoring-playbook.md` | Transformações PT-01..PT-17 com exemplos antes/depois em Python e JavaScript |
+
+### Anti-patterns do catálogo e por quê
+
+O catálogo tem 18 entradas (4 CRITICAL, 4 HIGH, 5 MEDIUM, 5 LOW). Os critérios de escolha foram:
+(1) o problema aparece de verdade nos três projetos da análise manual; (2) tem sinal de detecção
+verificável por leitura (`Grep`/`Read`), independente de linguagem; (3) tem uma transformação
+correspondente no playbook.
+
+- **CRITICAL** — SQL injection por concatenação, credenciais hardcoded, God class/módulo e dado
+  sensível exposto em resposta ou log. São falhas exploráveis ou que bloqueiam qualquer separação
+  em camadas (a God class é o obstáculo central do MVC).
+- **HIGH** — senha fraca ou reversível, autenticação ausente ou forjável, lógica de negócio e
+  acesso a dados no controller, estado global mutável. Comprometem segurança e testabilidade, mas
+  não são o primeiro passo da refatoração.
+- **MEDIUM** — N+1, callback hell sem transação, debug ligado com bind em todas as interfaces,
+  tratamento de erro que engole exceção, responsabilidade no módulo errado.
+- **LOW** — validação e listas duplicadas, números mágicos, `print`/`console.log` como log,
+  nomes crípticos e **APIs deprecated** (AP-18). A entrada de APIs deprecated traz a tabela API
+  obsoleta para equivalente moderno e foi confirmada em runtime: nos projetos Flask aparecem
+  `Query.get()` (legado no SQLAlchemy 2.0, substituído por `db.session.get`) e `datetime.utcnow()`
+  (deprecated desde o Python 3.12, substituído por `datetime.now(timezone.utc)`).
+
+### Como garantiu o agnosticismo
+
+- O `SKILL.md` nunca cita arquivo, rota ou tabela de um projeto; tudo é descoberto pela leitura
+  do manifesto de dependências e dos imports (Fase 1).
+- Cada anti-pattern descreve o sintoma e os sinais de detecção em termos de padrão (por exemplo,
+  "SQL montado por concatenação ou f-string"), com exemplos em mais de uma linguagem.
+- O playbook mostra a mesma transformação em Python e em JavaScript, e as `mvc-guidelines` mapeiam
+  as camadas para convenções de frameworks diferentes em vez de impor uma árvore de pastas única.
+- A skill é copiada idêntica para os três projetos (`diff -r` vazio) e não é adaptada a nenhum.
+
+### Desafios e soluções
+
+- **Árvore de processos no Windows.** Na sonda, o `python.exe` da `.venv` é um launcher que cria um
+  processo filho e, com `debug=True`, o reloader cria outro; matar só o PID da porta deixou o
+  servidor vivo ocupando a 5000, e o projeto 3 passou a devolver 404 do processo errado. A Fase 3
+  agora sobe a app sem reloader, encerra a **árvore** (`taskkill //PID <pid> //T //F` no Windows,
+  grupo de processos no Unix) e confere a porta livre antes e depois.
+- **APIs deprecated confirmadas em runtime.** Em vez de supor, a sonda instalou as versões
+  fixadas e viu o `LegacyAPIWarning` de `Query.get()` e o `DeprecationWarning` de
+  `datetime.utcnow()` no projeto 3; só então a entrada AP-18 foi escrita.
+- **Porta 5000 compartilhada.** Projetos 1 e 3 usam a mesma porta; a skill checa a porta livre
+  antes de subir e as instruções abaixo pedem um projeto por vez.
+- **Banco real intocado.** A validação de endpoints de escrita usa banco temporário apontado por
+  variável de ambiente, para não sujar `loja.db` nem `tasks.db`.
 
 ## Resultados
 
-> Preenchida na wave 5.
+> Esta seção é preenchida depois de rodar `/refactor-arch` nos três projetos. Cada campo pendente
+> está marcado `_a preencher após a execução_`.
+
+### Findings da auditoria por severidade
+
+| Severidade | Projeto 1 (code-smells-project) | Projeto 2 (ecommerce-api-legacy) | Projeto 3 (task-manager-api) |
+|---|---|---|---|
+| CRITICAL | _a preencher após a execução_ | _a preencher após a execução_ | _a preencher após a execução_ |
+| HIGH | _a preencher após a execução_ | _a preencher após a execução_ | _a preencher após a execução_ |
+| MEDIUM | _a preencher após a execução_ | _a preencher após a execução_ | _a preencher após a execução_ |
+| LOW | _a preencher após a execução_ | _a preencher após a execução_ | _a preencher após a execução_ |
+| **Total** | _a preencher após a execução_ | _a preencher após a execução_ | _a preencher após a execução_ |
+
+Relatórios completos: `reports/audit-project-1.md`, `reports/audit-project-2.md` e
+`reports/audit-project-3.md` (_a preencher após a execução_).
+
+### Estrutura antes e depois
+
+**Projeto 1 — code-smells-project**
+
+Antes (4 arquivos, 780 linhas):
+
+```text
+code-smells-project/
+├── app.py            # rotas via add_url_rule, CORS, boot
+├── controllers.py    # validação e regras de negócio
+├── models.py         # SQL direto
+└── database.py       # conexão global e DDL/seed
+```
+
+Depois: _a preencher após a execução_
+
+**Projeto 2 — ecommerce-api-legacy**
+
+Antes (3 arquivos-fonte, 180 linhas):
+
+```text
+ecommerce-api-legacy/src/
+├── app.js            # entry point
+├── AppManager.js     # God class: DB init, seeds, rotas e regras
+└── utils.js          # configuração com credenciais hardcoded
+```
+
+Depois: _a preencher após a execução_
+
+**Projeto 3 — task-manager-api**
+
+Antes (17 arquivos Python, 1.158 linhas):
+
+```text
+task-manager-api/
+├── app.py  database.py  seed.py
+├── models/      # user, task, category
+├── routes/      # blueprints com lógica de negócio
+├── services/    # notification_service
+└── utils/       # helpers (parte sem uso)
+```
+
+Depois: _a preencher após a execução_
+
+### Checklist de validação do enunciado
+
+Para cada projeto, o checklist abaixo (do enunciado) é preenchido ao final da execução.
+
+| Item | Projeto 1 | Projeto 2 | Projeto 3 |
+|---|---|---|---|
+| Fase 1: linguagem detectada | _a preencher após a execução_ | _a preencher após a execução_ | _a preencher após a execução_ |
+| Fase 1: framework detectado | _a preencher após a execução_ | _a preencher após a execução_ | _a preencher após a execução_ |
+| Fase 1: domínio descrito | _a preencher após a execução_ | _a preencher após a execução_ | _a preencher após a execução_ |
+| Fase 1: número de arquivos analisados | _a preencher após a execução_ | _a preencher após a execução_ | _a preencher após a execução_ |
+| Fase 2: relatório segue o template | _a preencher após a execução_ | _a preencher após a execução_ | _a preencher após a execução_ |
+| Fase 2: arquivo e linhas exatos | _a preencher após a execução_ | _a preencher após a execução_ | _a preencher após a execução_ |
+| Fase 2: ordenado CRITICAL a LOW | _a preencher após a execução_ | _a preencher após a execução_ | _a preencher após a execução_ |
+| Fase 2: mínimo de 5 findings | _a preencher após a execução_ | _a preencher após a execução_ | _a preencher após a execução_ |
+| Fase 2: APIs deprecated detectadas | _a preencher após a execução_ | _a preencher após a execução_ | _a preencher após a execução_ |
+| Fase 2: pausa antes da Fase 3 | _a preencher após a execução_ | _a preencher após a execução_ | _a preencher após a execução_ |
+| Fase 3: estrutura MVC | _a preencher após a execução_ | _a preencher após a execução_ | _a preencher após a execução_ |
+| Fase 3: configuração extraída | _a preencher após a execução_ | _a preencher após a execução_ | _a preencher após a execução_ |
+| Fase 3: models criados | _a preencher após a execução_ | _a preencher após a execução_ | _a preencher após a execução_ |
+| Fase 3: views/routes separadas | _a preencher após a execução_ | _a preencher após a execução_ | _a preencher após a execução_ |
+| Fase 3: controllers com o fluxo | _a preencher após a execução_ | _a preencher após a execução_ | _a preencher após a execução_ |
+| Fase 3: error handling centralizado | _a preencher após a execução_ | _a preencher após a execução_ | _a preencher após a execução_ |
+| Fase 3: entry point claro | _a preencher após a execução_ | _a preencher após a execução_ | _a preencher após a execução_ |
+| Fase 3: aplicação inicia sem erros | _a preencher após a execução_ | _a preencher após a execução_ | _a preencher após a execução_ |
+| Fase 3: endpoints originais respondem | _a preencher após a execução_ | _a preencher após a execução_ | _a preencher após a execução_ |
+
+### Logs e screenshots das aplicações rodando
+
+_a preencher após a execução_ (um log ou screenshot por projeto, com dados sensíveis mascarados).
+
+### Observações por stack
+
+- Python/Flask com `sqlite3` cru (projeto 1): _a preencher após a execução_
+- Node.js/Express (projeto 2): _a preencher após a execução_
+- Python/Flask com SQLAlchemy (projeto 3): _a preencher após a execução_
 
 ## Como Executar
 
-> Preenchida na wave 5.
+### Pré-requisitos
+
+- Claude Code instalado e autenticado (`claude` disponível no terminal).
+- Python 3.12 ou superior (testado com 3.13) e `pip`, para os projetos 1 e 3.
+- Node.js 20 ou superior (testado com 24) e npm, para o projeto 2.
+- Git Bash no Windows, ou qualquer shell POSIX no Linux e macOS.
+- A porta 5000 é usada pelos projetos 1 e 3 e a 3000 pelo projeto 2: **suba um projeto Flask por
+  vez** e confirme a porta livre antes de começar.
+
+### Preparar cada projeto
+
+```bash
+# Projeto 1 — o loja.db é criado com seed no primeiro boot
+cd code-smells-project
+python -m venv .venv
+source .venv/Scripts/activate      # Linux/macOS: source .venv/bin/activate
+pip install -r requirements.txt
+
+# Projeto 2 — o banco é em memória, com seed no boot
+cd ecommerce-api-legacy
+npm ci
+
+# Projeto 3 — rode o seed ANTES do primeiro boot, senão as listas vêm vazias
+cd task-manager-api
+python -m venv .venv
+source .venv/Scripts/activate      # Linux/macOS: source .venv/bin/activate
+pip install -r requirements.txt
+python seed.py
+```
+
+`.venv/`, `node_modules/`, `*.db` e `__pycache__/` já estão no `.gitignore`.
+
+### Executar a skill
+
+A skill já está em `.claude/skills/refactor-arch/` de cada projeto. Entre na pasta do projeto,
+abra o Claude Code e invoque a skill com o caminho do relatório:
+
+```bash
+cd code-smells-project && claude
+/refactor-arch reports/audit-project-1.md
+
+cd ecommerce-api-legacy && claude
+/refactor-arch reports/audit-project-2.md
+
+cd task-manager-api && claude
+/refactor-arch reports/audit-project-3.md
+```
+
+O caminho é relativo à pasta do projeto; para gravar na raiz do repositório use
+`../reports/audit-project-N.md`. A skill roda as Fases 1 e 2, imprime o relatório e pergunta
+`Proceed with refactoring (Phase 3)? [y/n]`. Responda `y` para refatorar; qualquer outra resposta
+encerra sem alterar nada. A skill não faz commit: revise o `git diff` ao final.
+
+### Como validar
+
+- A própria Fase 3 sobe a aplicação, chama todos os endpoints originais, compara com a linha de
+  base e imprime o bloco `Validation`.
+- Para conferir à mão, suba o projeto e chame um endpoint de leitura:
+
+```bash
+# Projeto 1 e 3 (porta 5000)
+python app.py &
+curl http://localhost:5000/health
+
+# Projeto 2 (porta 3000); exemplos de requisição em api.http
+npm start
+```
+
+- Para encerrar no Windows, mate a árvore de processos (`taskkill //PID <pid> //T //F`), porque o
+  `python.exe` da `.venv` cria um processo filho; no Linux e macOS use `kill` no grupo de processos.
+  Depois confirme que a porta ficou livre.
+
+### Como copiar a skill para outro projeto
+
+A skill é agnóstica de stack: copie a pasta inteira, sem adaptar nada.
+
+```bash
+mkdir -p <outro-projeto>/.claude/skills
+cp -r code-smells-project/.claude/skills/refactor-arch <outro-projeto>/.claude/skills/
+diff -r code-smells-project/.claude/skills/refactor-arch <outro-projeto>/.claude/skills/refactor-arch
+```
