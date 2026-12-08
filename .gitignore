@@ -10,3 +10,6 @@ venv/
 # SQLite
 *.db
 instance/
+
+# Esteira (estado local)
+doc_projeto/
