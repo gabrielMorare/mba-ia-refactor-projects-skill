@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## O que é este repositório
 
-Desafio de MBA: criar uma Claude Code Skill chamada **`refactor-arch`** que analisa, audita e refatora projetos legados para o padrão **MVC**, de forma agnóstica de tecnologia. O `README.md` da raiz é o enunciado completo (requisitos, critérios de aceite, checklist de validação e estrutura de entrega) — consulte-o antes de decisões de escopo.
+Desafio de MBA: criar uma Claude Code Skill chamada **`refactor-arch`** que analisa, audita e refatora projetos legados para o padrão **MVC**, de forma agnóstica de tecnologia. O enunciado completo está em `ENUNCIADO.md` (requisitos, critérios de aceite, checklist de validação e estrutura de entrega); o `README.md` da raiz é a documentação do aluno — consulte `ENUNCIADO.md` antes de decisões de escopo.
 
 Os três projetos são **insumos com code smells intencionais** (credenciais hardcoded, SQL injection, God classes, N+1, etc.). Não "corrija" esse código fora do fluxo da skill: os problemas são a matéria-prima da análise manual e da auditoria da Fase 2.
 
