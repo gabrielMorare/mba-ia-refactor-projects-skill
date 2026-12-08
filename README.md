@@ -177,7 +177,7 @@ correspondente no playbook.
   casavam no `grep -E` (barra vertical escapada dentro de tabela e `\d`) e passos improvisados na
   validação da Fase 3. A iteração acrescentou AP-19 a AP-22 (validação de entrada, CORS
   permissivo, imports e código morto, bind em todas as interfaces) e PT-18 a PT-20 sem renumerar
-  nada, deixou neutros os títulos do AP-10 e do AP-11, criou a regra "um trecho, um achado" e o
+  nada, deixou neutros os títulos do AP-10 e do AP-11, criou a regra "um problema, um achado" e o
   aviso de ORM antes de apontar órfãos, tirou os regex das tabelas (com `[0-9]` no lugar de `\d`)
   e levou ao `SKILL.md` regras curtas para a Fase 3: porta conferida antes de subir, senha do seed
   por variável de ambiente (ou aleatória), rota com autenticação nova validada com e sem a

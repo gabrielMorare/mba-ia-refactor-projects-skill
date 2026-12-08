@@ -90,8 +90,9 @@ Objetivo: achar os problemas, classificar por severidade e pedir a confirmação
 2. Leia **todos** os arquivos-fonte do inventário (não amostre) e confronte com o catálogo,
    usando os "Detection signals" de cada entrada. Para cada ocorrência, anote arquivo e linha
    exatos relendo o trecho; ocorrências repetidas do mesmo problema viram um achado só, com
-   as linhas listadas. Um trecho, um achado: se duas entradas casam as mesmas linhas, use a mais
-   específica (item 7 do "How to use" do catálogo). Antes de apontar órfãos num delete, leia o
+   as linhas listadas. Um problema, um achado: o mesmo problema sai uma vez, na entrada mais
+   específica (item 7 do "How to use" do catálogo); a mesma linha só aparece em dois achados se
+   forem problemas diferentes. Antes de apontar órfãos num delete, leia o
    mapeamento do ORM (`relationship`, `backref`, `cascade`, `on_delete`): ele pode já tratar os filhos.
 3. Procure também **APIs deprecated** (entrada própria do catálogo) e problemas que o
    catálogo não cobre, se forem claros (cite-os como achado normal, com severidade justificada).

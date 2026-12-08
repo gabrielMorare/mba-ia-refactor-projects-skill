@@ -23,8 +23,8 @@ signals that find it, why it matters and the playbook transformation that fixes 
    value.
 6. A problem the catalog does not cover but is clear in the code is reported as a normal finding,
    with a severity chosen from the scale below and a justification.
-7. One line, one finding: when two entries match the same lines, report them once, under the
-   more specific entry. The callback style of a database driver (nested callbacks, manual
+7. One problem, one finding: the same problem is reported once, under the most specific entry;
+   a line appears in two findings only when each describes a different problem. The callback style of a database driver (nested callbacks, manual
    counters) is AP-18; a multi-step write that is not atomic is AP-10, cited with the lines of
    the writes only.
 
