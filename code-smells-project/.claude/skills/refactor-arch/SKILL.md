@@ -37,7 +37,9 @@ será gravado (veja a Fase 2). Sem argumento, o relatório só é impresso.
    revisa o diff e decide.
 6. **Preserve o domínio.** Refatorar é mudar a estrutura, não a regra de negócio. Não
    renomeie rotas, não mude esquema de banco, não adicione funcionalidade, não corrija "de
-   passagem" o que não está no relatório aprovado.
+   passagem" o que não está no relatório aprovado. Integridade de dados (órfãos, falta de cascata
+   no delete) também é regra de negócio: registre o risco e não mude o que o delete faz com os
+   filhos; envolver as escritas existentes numa transação é estrutura e pode.
 7. **Linhas exatas.** Todo achado cita arquivo e linha (ou intervalo) que você leu de fato; nunca
    estime nem invente.
 
@@ -88,7 +90,9 @@ Objetivo: achar os problemas, classificar por severidade e pedir a confirmação
 2. Leia **todos** os arquivos-fonte do inventário (não amostre) e confronte com o catálogo,
    usando os "Detection signals" de cada entrada. Para cada ocorrência, anote arquivo e linha
    exatos relendo o trecho; ocorrências repetidas do mesmo problema viram um achado só, com
-   as linhas listadas.
+   as linhas listadas. Um trecho, um achado: se duas entradas casam as mesmas linhas, use a mais
+   específica (item 7 do "How to use" do catálogo). Antes de apontar órfãos num delete, leia o
+   mapeamento do ORM (`relationship`, `backref`, `cascade`, `on_delete`): ele pode já tratar os filhos.
 3. Procure também **APIs deprecated** (entrada própria do catálogo) e problemas que o
    catálogo não cobre, se forem claros (cite-os como achado normal, com severidade justificada).
 4. Monte o relatório exatamente no formato do template:
@@ -122,12 +126,16 @@ Objetivo: reestruturar para MVC sem quebrar o contrato HTTP e provar que funcion
 
 ### Passo 0 — Linha de base (antes de editar qualquer código)
 
+- Antes de subir, confira se a porta está livre; se estiver ocupada, pare e avise o usuário, sem
+  matar processo alheio nem reaproveitar o que já está rodando.
 - Suba a aplicação **original** pelo comando de boot do inventário, em segundo plano, guardando
   o PID, e espere a porta responder (até ~30 s). Se precisar de banco ou seed, use cópia
   temporária fora do projeto, para não sujar o banco real.
 - Chame os endpoints **seguros** do inventário (leituras, health check; nunca os que apagam,
   zeram dados ou têm efeito colateral externo) e registre, para cada um, o status HTTP e as chaves
   do JSON de resposta (nomes e tipos, não os valores).
+- Se o relatório apontou órfãos num delete feito pelo ORM, confira na cópia temporária do banco;
+  não se confirmando, registre o falso positivo no resumo final, sem reescrever o relatório.
 - Encerre a aplicação (veja "Encerramento" abaixo) e confirme a porta livre.
 - Se a app original não sobe, registre isso como limitação no checklist final e valide a
   refatorada só por boot e inventário.
@@ -154,17 +162,23 @@ Objetivo: reestruturar para MVC sem quebrar o contrato HTTP e provar que funcion
   ambiente com default seguro de desenvolvimento. Segredo (chave, senha, token, credencial) não tem
   default: se faltar, o boot falha com mensagem clara. Documente todas as variáveis em
   `.env.example` com placeholders, nunca com o valor antigo.
+- Senha que o seed cria para usuário também é segredo: vem de variável de ambiente e, sem ela, é
+  aleatória e nunca impressa (PT-02); o literal antigo não fica no código.
 - Instalar dependência nova só se a refatoração exigir, e só a de menor impacto; avise o usuário.
 
 ### Passo 3 — Validar
 
-1. **Boot**: suba a aplicação refatorada **sem reloader/modo watch** (um único processo previsível),
+1. **Boot**: confira antes que a porta está livre (ocupada: pare e avise, como no Passo 0). Suba
+   a aplicação refatorada **sem reloader/modo watch** (um único processo previsível),
    guardando o PID, e espere a porta responder. Como segredo não tem default, passe valores
-   **fictícios** aos segredos por variáveis de ambiente no comando de boot, para a validação não
-   falhar por falta deles. Erro de boot é falha de validação.
+   **fictícios** aos segredos (inclusive à senha do seed) por variáveis de ambiente no comando de
+   boot, para a validação não falhar por falta deles. Erro de boot é falha de validação.
 2. **Endpoints**: chame **todos** os endpoints do inventário da Fase 1 (método + rota original)
    e compare com a linha de base: mesmo status e mesmas chaves/tipos. Divergência só é aceitável
-   se estiver nos "Breaking changes proposed" confirmados.
+   se estiver nos "Breaking changes proposed" confirmados. Rota que passou a exigir credencial:
+   valide sem ela (401/403) e com a credencial nova, fictícia, comparando esta com a linha de base.
+   Lista cuja ordem o original não garante (sem `ORDER BY`, callbacks concorrentes) é comparada
+   como conjunto, ordenada por id ou chave.
 3. **Escrita**: teste os endpoints que gravam (criar, atualizar, apagar) contra um banco
    **temporário ou em memória**, apontando a configuração para ele por variável de ambiente;
    nunca contra o banco do projeto. Dados do teste são fictícios.
@@ -199,7 +213,8 @@ PHASE 3: REFACTORING COMPLETE
 ```
 
 Liste também as variáveis de ambiente que o usuário precisa definir para subir a app (nomes, nunca
-valores). Termine lembrando que nada foi commitado e que o usuário deve revisar o diff.
+valores) e os falsos positivos do relatório que a validação desmentiu, com a evidência. Termine
+lembrando que nada foi commitado e que o usuário deve revisar o diff.
 
 ## Quando parar e perguntar
 
