@@ -66,7 +66,7 @@ Já separado em `models/`, `routes/`, `services/` e `utils/`, mas com regra de n
 | 1 | CRITICAL | Hash MD5 sem sal para senhas | `models/user.py:29`, `models/user.py:32` | MD5 é rápido e quebrável por tabelas pré-computadas; inadequado para credenciais. |
 | 2 | CRITICAL | Hash da senha devolvido nas respostas da API | `models/user.py:21` | `to_dict` inclui `password`, então listagem, detalhe e login expõem o hash. |
 | 3 | HIGH | Segredos hardcoded no código | `app.py:13`, `services/notification_service.py:9-10` | `SECRET_KEY` fixa e senha de e-mail em texto no repositório. |
-| 4 | HIGH | Token de autenticação falso e previsível | `routes/user_routes.py:209` | O login devolve `'fake-jwt-token-' + id`; qualquer um forja o token de outro usuário. |
+| 4 | HIGH | Token de autenticação falso e previsível | `routes/user_routes.py:210` | O login devolve `'fake-jwt-token-' + id`; qualquer um forja o token de outro usuário. |
 | 5 | MEDIUM | Lógica de negócio e persistência dentro das rotas | `routes/task_routes.py:11-62`, `routes/user_routes.py:155-180` | Cálculo de atraso, montagem de DTO e consultas no handler; a camada de serviço existente cobre só notificação. |
 | 6 | MEDIUM | N+1 queries na listagem de tarefas | `routes/task_routes.py:42`, `routes/task_routes.py:51` | `User.query.get` e `Category.query.get` dentro do laço sobre as tarefas. |
 | 7 | MEDIUM | Rotas de categorias dentro do módulo de relatórios | `routes/report_routes.py:157-223` | CRUD de categorias vive em `report_routes.py`, quebrando a coesão entre recurso e blueprint. |
@@ -176,14 +176,14 @@ correspondente no playbook.
 
 | Severidade | Projeto 1 (code-smells-project) | Projeto 2 (ecommerce-api-legacy) | Projeto 3 (task-manager-api) |
 |---|---|---|---|
-| CRITICAL | _a preencher após a execução_ | _a preencher após a execução_ | _a preencher após a execução_ |
-| HIGH | _a preencher após a execução_ | _a preencher após a execução_ | _a preencher após a execução_ |
-| MEDIUM | _a preencher após a execução_ | _a preencher após a execução_ | _a preencher após a execução_ |
-| LOW | _a preencher após a execução_ | _a preencher após a execução_ | _a preencher após a execução_ |
-| **Total** | _a preencher após a execução_ | _a preencher após a execução_ | _a preencher após a execução_ |
+| CRITICAL | 4 | _a preencher após a execução_ | _a preencher após a execução_ |
+| HIGH | 3 | _a preencher após a execução_ | _a preencher após a execução_ |
+| MEDIUM | 5 | _a preencher após a execução_ | _a preencher após a execução_ |
+| LOW | 6 | _a preencher após a execução_ | _a preencher após a execução_ |
+| **Total** | **18** | _a preencher após a execução_ | _a preencher após a execução_ |
 
-Relatórios completos: `reports/audit-project-1.md`, `reports/audit-project-2.md` e
-`reports/audit-project-3.md` (_a preencher após a execução_).
+Relatórios completos: [`reports/audit-project-1.md`](reports/audit-project-1.md), `reports/audit-project-2.md` e
+`reports/audit-project-3.md` (projetos 2 e 3: _a preencher após a execução_).
 
 ### Estrutura antes e depois
 
@@ -199,7 +199,22 @@ code-smells-project/
 └── database.py       # conexão global e DDL/seed
 ```
 
-Depois: _a preencher após a execução_
+Depois (34 arquivos Python em camadas, 1.144 linhas):
+
+```text
+code-smells-project/
+├── app.py            # composition root: create_app() e run()
+├── config.py         # único leitor do ambiente; segredos sem default
+├── constants.py      # categorias, status, limites e faixas de desconto
+├── database.py       # conexão por requisição (flask.g), schema, seed e migração de senhas
+├── .env.example      # todas as variáveis, só placeholders
+├── models/           # produto, usuario, pedido, relatorio, sistema: SQL parametrizado
+├── services/         # regras de pedido, relatório, usuário (hash) e notificações
+├── controllers/      # lê a entrada, chama a regra e devolve o JSON original
+├── routes/           # um blueprint por recurso, rotas e métodos idênticos
+├── middlewares/      # auth.py (X-Admin-Token) e error_handler.py (erro central)
+└── utils/            # validators, senhas (werkzeug) e errors
+```
 
 **Projeto 2 — ecommerce-api-legacy**
 
@@ -216,7 +231,7 @@ Depois: _a preencher após a execução_
 
 **Projeto 3 — task-manager-api**
 
-Antes (17 arquivos Python, 1.158 linhas):
+Antes (15 arquivos Python, 1.158 linhas):
 
 ```text
 task-manager-api/
@@ -235,33 +250,56 @@ Para cada projeto, o checklist abaixo (do enunciado) é preenchido ao final da e
 
 | Item | Projeto 1 | Projeto 2 | Projeto 3 |
 |---|---|---|---|
-| Fase 1: linguagem detectada | _a preencher após a execução_ | _a preencher após a execução_ | _a preencher após a execução_ |
-| Fase 1: framework detectado | _a preencher após a execução_ | _a preencher após a execução_ | _a preencher após a execução_ |
-| Fase 1: domínio descrito | _a preencher após a execução_ | _a preencher após a execução_ | _a preencher após a execução_ |
-| Fase 1: número de arquivos analisados | _a preencher após a execução_ | _a preencher após a execução_ | _a preencher após a execução_ |
-| Fase 2: relatório segue o template | _a preencher após a execução_ | _a preencher após a execução_ | _a preencher após a execução_ |
-| Fase 2: arquivo e linhas exatos | _a preencher após a execução_ | _a preencher após a execução_ | _a preencher após a execução_ |
-| Fase 2: ordenado CRITICAL a LOW | _a preencher após a execução_ | _a preencher após a execução_ | _a preencher após a execução_ |
-| Fase 2: mínimo de 5 findings | _a preencher após a execução_ | _a preencher após a execução_ | _a preencher após a execução_ |
-| Fase 2: APIs deprecated detectadas | _a preencher após a execução_ | _a preencher após a execução_ | _a preencher após a execução_ |
-| Fase 2: pausa antes da Fase 3 | _a preencher após a execução_ | _a preencher após a execução_ | _a preencher após a execução_ |
-| Fase 3: estrutura MVC | _a preencher após a execução_ | _a preencher após a execução_ | _a preencher após a execução_ |
-| Fase 3: configuração extraída | _a preencher após a execução_ | _a preencher após a execução_ | _a preencher após a execução_ |
-| Fase 3: models criados | _a preencher após a execução_ | _a preencher após a execução_ | _a preencher após a execução_ |
-| Fase 3: views/routes separadas | _a preencher após a execução_ | _a preencher após a execução_ | _a preencher após a execução_ |
-| Fase 3: controllers com o fluxo | _a preencher após a execução_ | _a preencher após a execução_ | _a preencher após a execução_ |
-| Fase 3: error handling centralizado | _a preencher após a execução_ | _a preencher após a execução_ | _a preencher após a execução_ |
-| Fase 3: entry point claro | _a preencher após a execução_ | _a preencher após a execução_ | _a preencher após a execução_ |
-| Fase 3: aplicação inicia sem erros | _a preencher após a execução_ | _a preencher após a execução_ | _a preencher após a execução_ |
-| Fase 3: endpoints originais respondem | _a preencher após a execução_ | _a preencher após a execução_ | _a preencher após a execução_ |
+| Fase 1: linguagem detectada | ✓ Python | _a preencher após a execução_ | _a preencher após a execução_ |
+| Fase 1: framework detectado | ✓ Flask 3.1.1 | _a preencher após a execução_ | _a preencher após a execução_ |
+| Fase 1: domínio descrito | ✓ e-commerce (produtos, usuários, pedidos) | _a preencher após a execução_ | _a preencher após a execução_ |
+| Fase 1: número de arquivos analisados | ✓ 4 | _a preencher após a execução_ | _a preencher após a execução_ |
+| Fase 2: relatório segue o template | ✓ | _a preencher após a execução_ | _a preencher após a execução_ |
+| Fase 2: arquivo e linhas exatos | ✓ (conferidos por amostragem) | _a preencher após a execução_ | _a preencher após a execução_ |
+| Fase 2: ordenado CRITICAL a LOW | ✓ | _a preencher após a execução_ | _a preencher após a execução_ |
+| Fase 2: mínimo de 5 findings | ✓ 18 | _a preencher após a execução_ | _a preencher após a execução_ |
+| Fase 2: APIs deprecated detectadas | ✓ busca feita, nenhuma no projeto | _a preencher após a execução_ | _a preencher após a execução_ |
+| Fase 2: pausa antes da Fase 3 | ✓ | _a preencher após a execução_ | _a preencher após a execução_ |
+| Fase 3: estrutura MVC | ✓ | _a preencher após a execução_ | _a preencher após a execução_ |
+| Fase 3: configuração extraída | ✓ `config.py` + `.env.example` | _a preencher após a execução_ | _a preencher após a execução_ |
+| Fase 3: models criados | ✓ 5 models | _a preencher após a execução_ | _a preencher após a execução_ |
+| Fase 3: views/routes separadas | ✓ 5 blueprints | _a preencher após a execução_ | _a preencher após a execução_ |
+| Fase 3: controllers com o fluxo | ✓ 5 controllers + 4 services | _a preencher após a execução_ | _a preencher após a execução_ |
+| Fase 3: error handling centralizado | ✓ `middlewares/error_handler.py` | _a preencher após a execução_ | _a preencher após a execução_ |
+| Fase 3: entry point claro | ✓ `app.py` (`create_app`) | _a preencher após a execução_ | _a preencher após a execução_ |
+| Fase 3: aplicação inicia sem erros | ✓ | _a preencher após a execução_ | _a preencher após a execução_ |
+| Fase 3: endpoints originais respondem | ✓ 19 rotas; diferenças só nas breaking changes | _a preencher após a execução_ | _a preencher após a execução_ |
 
 ### Logs e screenshots das aplicações rodando
 
-_a preencher após a execução_ (um log ou screenshot por projeto, com dados sensíveis mascarados).
+**Projeto 1** — boot da versão refatorada com segredos fictícios e banco temporário:
+
+```text
+INFO database: Seed aplicado: 10 produtos e 3 usuários
+INFO __main__: Servidor iniciado em http://127.0.0.1:5000
+ * Debug mode: off
+"GET /health HTTP/1.1" 200 -
+INFO controllers.produto_controller: Listando 10 produtos
+"GET /produtos HTTP/1.1" 200 -
+WARNING middlewares.auth: Acesso negado à rota administrativa /admin/reset-db
+"POST /admin/reset-db HTTP/1.1" 401 -
+```
+
+`GET /health` → `{"status": "ok", "database": "connected", "debug": false, "counts": {...}}`, sem
+`secret_key`.
+
+Projetos 2 e 3: _a preencher após a execução_.
 
 ### Observações por stack
 
-- Python/Flask com `sqlite3` cru (projeto 1): _a preencher após a execução_
+- Python/Flask com `sqlite3` cru (projeto 1): a conexão global virou conexão por requisição
+  (`flask.g` + `teardown_appcontext`); todo SQL passou a ser parametrizado; o hash de senha usa a
+  `werkzeug`, que já vem com o Flask (nenhuma dependência nova), e as senhas em texto puro de um
+  `loja.db` existente são migradas no boot. Comparando a app original com a refatorada em 27
+  chamadas cobrindo as 19 rotas, 22 respostas saíram idênticas em status e formato; as 5
+  diferenças são as breaking changes do relatório (`senha` fora de `/usuarios`, `secret_key` fora
+  de `/health`, `/admin/*` com 401 sem token) e a busca com aspas, que dava 500 pela SQL injection
+  e agora responde 200.
 - Node.js/Express (projeto 2): _a preencher após a execução_
 - Python/Flask com SQLAlchemy (projeto 3): _a preencher após a execução_
 
@@ -285,9 +323,12 @@ python -m venv .venv
 source .venv/Scripts/activate      # Linux/macOS: source .venv/bin/activate
 pip install -r requirements.txt
 
+cd ..
+
 # Projeto 2 — o banco é em memória, com seed no boot
 cd ecommerce-api-legacy
 npm ci
+cd ..
 
 # Projeto 3 — rode o seed ANTES do primeiro boot, senão as listas vêm vazias
 cd task-manager-api
@@ -295,6 +336,7 @@ python -m venv .venv
 source .venv/Scripts/activate      # Linux/macOS: source .venv/bin/activate
 pip install -r requirements.txt
 python seed.py
+cd ..
 ```
 
 `.venv/`, `node_modules/`, `*.db` e `__pycache__/` já estão no `.gitignore`.
@@ -305,18 +347,19 @@ A skill já está em `.claude/skills/refactor-arch/` de cada projeto. Entre na p
 abra o Claude Code e invoque a skill com o caminho do relatório:
 
 ```bash
+# uma sessão do Claude Code por projeto, aberta na pasta dele
 cd code-smells-project && claude
-/refactor-arch reports/audit-project-1.md
+/refactor-arch ../reports/audit-project-1.md
 
 cd ecommerce-api-legacy && claude
-/refactor-arch reports/audit-project-2.md
+/refactor-arch ../reports/audit-project-2.md
 
 cd task-manager-api && claude
-/refactor-arch reports/audit-project-3.md
+/refactor-arch ../reports/audit-project-3.md
 ```
 
-O caminho é relativo à pasta do projeto; para gravar na raiz do repositório use
-`../reports/audit-project-N.md`. A skill roda as Fases 1 e 2, imprime o relatório e pergunta
+O caminho é relativo à pasta do projeto: `../reports/` grava na raiz do repositório, onde o
+enunciado pede os relatórios. A skill roda as Fases 1 e 2, imprime o relatório e pergunta
 `Proceed with refactoring (Phase 3)? [y/n]`. Responda `y` para refatorar; qualquer outra resposta
 encerra sem alterar nada. A skill não faz commit: revise o `git diff` ao final.
 
@@ -327,7 +370,14 @@ encerra sem alterar nada. A skill não faz commit: revise o `git diff` ao final.
 - Para conferir à mão, suba o projeto e chame um endpoint de leitura:
 
 ```bash
-# Projeto 1 e 3 (porta 5000)
+# Projeto 1 refatorado (porta 5000): os segredos são obrigatórios e não têm default.
+# Use valores fictícios locais; a lista completa está em code-smells-project/.env.example.
+cd code-smells-project
+SECRET_KEY=<chave-local> ADMIN_TOKEN=<token-local> SEED_USER_PASSWORD=<senha-local> python app.py &
+curl http://localhost:5000/health
+cd ..
+
+# Projeto 3 (porta 5000)
 python app.py &
 curl http://localhost:5000/health
 
