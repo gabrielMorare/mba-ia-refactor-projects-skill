@@ -86,7 +86,7 @@ module.exports = {
 
 **Before**
 ```javascript
-class AppManager {
+class OrderManager {
   initDb() { /* tables and seeds */ }
   setupRoutes(app) { app.post('/checkout', (req, res) => { /* rules + SQL */ }); }
 }
@@ -262,7 +262,7 @@ db_connection = None
 def get_db():
     global db_connection
     if db_connection is None:
-        db_connection = sqlite3.connect("loja.db", check_same_thread=False)
+        db_connection = sqlite3.connect("app.db", check_same_thread=False)
     return db_connection
 ```
 
@@ -304,6 +304,7 @@ for order in orders:
 
 **After**
 ```python
+from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
 orders = db.session.scalars(
@@ -441,9 +442,11 @@ try {
 **After**
 ```javascript
 // src/middlewares/errorHandler.js
+const logger = require('../config/logger');
+
 function errorHandler(err, req, res, next) {
   const status = err.status || 500;
-  if (status === 500) console.error(err);
+  if (status === 500) logger.error(err);
   res.status(status).json({ error: status === 500 ? 'internal error' : err.message });
 }
 

@@ -89,7 +89,7 @@ Rules:
 - Routes can be registered far from the handler (a table of `(path, function, methods)` in one
   file and the functions in another). Read both and report the handler function name.
 - Prefixes stack: a blueprint or router prefix plus the route path gives the real path.
-- Path parameters keep their original syntax (`/produtos/<int:id>`, `/courses/:id`).
+- Path parameters keep their original syntax (`/orders/<int:id>`, `/orders/:id`).
 - A route with no method restriction accepts GET only in Flask and every method in Express
   `app.all`; record what the code says.
 
@@ -111,7 +111,7 @@ Quick tests that separate the classes:
   No: it is decoration, count it as partial at best.
 
 Write the classification as one sentence that names the files that prove it (for example
-"Monolith: all routing, SQL and rules in `AppManager.js`").
+"Monolith: all routing, SQL and rules in `OrderManager.js`").
 
 ## 5. Boot, port and seed
 
@@ -146,8 +146,8 @@ Count only the project's own source code.
 
 ## 7. Domain in one line
 
-Deduce the domain from route paths and table names (for example routes `/produtos`, `/pedidos`
-and tables `produtos`, `pedidos` mean an e-commerce API). One line, in the language of the
+Deduce the domain from route paths and table names (for example routes `/products`, `/orders`
+and tables `products`, `orders` mean an e-commerce API). One line, in the language of the
 identifiers, with the main entities in parentheses. Do not invent features that the code does
 not have.
 

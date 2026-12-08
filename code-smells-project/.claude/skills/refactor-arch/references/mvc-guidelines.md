@@ -110,7 +110,7 @@ def get_product(product_id):
 ```python
 # Bad: raw SQL, business rule and print in the handler
 def get_product(product_id):
-    cur.execute("SELECT * FROM produtos WHERE id = " + str(product_id))
+    cur.execute("SELECT * FROM products WHERE id = " + str(product_id))
     print("buscando produto")
     row = cur.fetchone()
     return jsonify({"price": row[2] * 1.1})

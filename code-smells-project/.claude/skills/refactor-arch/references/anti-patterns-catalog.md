@@ -98,7 +98,7 @@ source code, so they are versioned and visible to everyone with repository acces
 
 **Detection signals:**
 - Case-insensitive, any language:
-  `(secret_key|password|passwd|api_key|dbPass|smtp\w*)\w*[]"']*\s*[:=]\s*["'][^"']{6,}["']`
+  `(secret_key|\w*pass\w*|api_key|smtp\w*)\w*[]"']*\s*[:=]\s*["'][^"']{6,}["']`
 - Provider key prefixes in values: `["'](pk|sk)_(live|test)_\w+`, `AKIA[0-9A-Z]{16}`.
 - Connection string with credentials: `://\w+:[^@\s"']+@`.
 - Python: `app\.config\[["']SECRET_KEY["']\]\s*=\s*["']`.
