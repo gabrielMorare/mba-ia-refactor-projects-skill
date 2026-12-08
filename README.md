@@ -116,14 +116,14 @@ flowchart TD
 | Arquivo | Para quê |
 |---|---|
 | `references/project-analysis.md` | Heurísticas da Fase 1: detectar linguagem, framework, banco, endpoints e arquitetura atual lendo o código |
-| `references/anti-patterns-catalog.md` | Catálogo AP-01..AP-18 com severidade, sinais de detecção e correção (Fase 2) |
+| `references/anti-patterns-catalog.md` | Catálogo AP-01..AP-22 com severidade, sinais de detecção e correção (Fase 2) |
 | `references/audit-report-template.md` | Formato exato do relatório da Fase 2 (`ARCHITECTURE AUDIT REPORT`, `Summary`, `Findings`) |
 | `references/mvc-guidelines.md` | Camadas Model, View/Routes e Controller, regras de ouro e checklist da Fase 3 |
-| `references/refactoring-playbook.md` | Transformações PT-01..PT-17 com exemplos antes/depois em Python e JavaScript |
+| `references/refactoring-playbook.md` | Transformações PT-01..PT-20 com exemplos antes/depois em Python e JavaScript |
 
 ### Anti-patterns do catálogo e por quê
 
-O catálogo tem 18 entradas (4 CRITICAL, 4 HIGH, 5 MEDIUM, 5 LOW). Os critérios de escolha foram:
+O catálogo tem 22 entradas (4 CRITICAL, 4 HIGH, 6 MEDIUM, 8 LOW). Os critérios de escolha foram:
 (1) o problema aparece de verdade nos três projetos da análise manual; (2) tem sinal de detecção
 verificável por leitura (`Grep`/`Read`), independente de linguagem; (3) tem uma transformação
 correspondente no playbook.
@@ -134,11 +134,14 @@ correspondente no playbook.
 - **HIGH** — senha fraca ou reversível, autenticação ausente ou forjável, lógica de negócio e
   acesso a dados no controller, estado global mutável. Comprometem segurança e testabilidade, mas
   não são o primeiro passo da refatoração.
-- **MEDIUM** — N+1, callback hell sem transação, debug ligado com bind em todas as interfaces,
-  tratamento de erro que engole exceção, responsabilidade no módulo errado.
+- **MEDIUM** — N+1, escrita em várias etapas sem transação, debug ligado, tratamento de erro que
+  engole exceção, responsabilidade no módulo errado e validação de entrada ausente (sobe para HIGH
+  quando a entrada sem tipo derruba o processo).
 - **LOW** — validação e listas duplicadas, números mágicos, `print`/`console.log` como log,
-  nomes crípticos e **APIs deprecated** (AP-18). A entrada de APIs deprecated traz a tabela API
-  obsoleta para equivalente moderno e foi confirmada em runtime: nos projetos Flask aparecem
+  nomes crípticos, CORS permissivo (sobe para MEDIUM quando libera credenciais para qualquer
+  origem), imports e código morto, servidor escutando em todas as interfaces e **APIs deprecated**
+  (AP-18). A entrada de APIs deprecated traz a tabela API obsoleta para equivalente moderno, inclui
+  o estilo de callbacks aninhados do driver `sqlite3` do Node.js e foi confirmada em runtime: nos projetos Flask aparecem
   `Query.get()` (legado no SQLAlchemy 2.0, substituído por `db.session.get`) e `datetime.utcnow()`
   (deprecated desde o Python 3.12, substituído por `datetime.now(timezone.utc)`).
 
@@ -166,6 +169,20 @@ correspondente no playbook.
   antes de subir e as instruções abaixo pedem um projeto por vez.
 - **Banco real intocado.** A validação de endpoints de escrita usa banco temporário apontado por
   variável de ambiente, para não sujar `loja.db` nem `tasks.db`.
+- **Iteração pós-execução.** As três execuções reais revelaram falhas da própria skill: achados
+  classificados como "fora do catálogo" (validação de entrada nos 3 projetos, CORS permissivo em 1
+  e imports sem uso em 2), o título do AP-10 preso a JavaScript e aplicado a código Python, as
+  mesmas linhas de callbacks do `sqlite3` contadas no AP-10 (MEDIUM) e no AP-18 (LOW), um falso
+  positivo de linhas órfãs num delete que o `backref` do SQLAlchemy já tratava, regex que não
+  casavam no `grep -E` (barra vertical escapada dentro de tabela e `\d`) e passos improvisados na
+  validação da Fase 3. A iteração acrescentou AP-19 a AP-22 (validação de entrada, CORS
+  permissivo, imports e código morto, bind em todas as interfaces) e PT-18 a PT-20 sem renumerar
+  nada, deixou neutros os títulos do AP-10 e do AP-11, criou a regra "um trecho, um achado" e o
+  aviso de ORM antes de apontar órfãos, tirou os regex das tabelas (com `[0-9]` no lugar de `\d`)
+  e levou ao `SKILL.md` regras curtas para a Fase 3: porta conferida antes de subir, senha do seed
+  por variável de ambiente (ou aleatória), rota com autenticação nova validada com e sem a
+  credencial e listas sem ordem comparadas como conjunto. Integridade de dados passou a ser regra
+  de negócio: o relatório registra o risco e a refatoração não a altera.
 
 ## Resultados
 
