@@ -182,8 +182,9 @@ correspondente no playbook.
   e levou ao `SKILL.md` regras curtas para a Fase 3: porta conferida antes de subir, senha do seed
   por variável de ambiente (ou aleatória), rota com autenticação nova validada com e sem a
   credencial e listas sem ordem comparadas como conjunto. Integridade de dados passou a ser regra
-  de negócio: o relatório registra o risco e a refatoração não a altera. Os relatórios em
-  `reports/` são da versão anterior e foram mantidos como registro das execuções.
+  de negócio: o relatório registra o risco e a refatoração não a altera. Cada relatório em
+  `reports/` mantém a execução 1, da versão anterior, que guiou a refatoração, e traz a execução 2,
+  da versão nova, só de auditoria (comparação em "Resultados").
 
 ## Resultados
 
@@ -204,6 +205,30 @@ correspondente no playbook.
 `backref` do SQLAlchemy já anula o `category_id` das tasks quando a categoria é apagada. A própria
 skill detectou isso na linha de base da Fase 3, não alterou o comportamento e registrou a errata
 no fim do relatório.
+
+#### Execução 2 — versão 2 da skill (só auditoria)
+
+Depois da iteração pós-execução, a versão 2 da skill rodou de novo as Fases 1 e 2 sobre o mesmo
+código original (commit `7aa815b`, numa cópia isolada do repositório), com resposta "n" na pausa:
+nada foi alterado, e a refatoração entregue continua a da execução 1. Cada relatório traz as duas
+execuções.
+
+| | Projeto 1 | Projeto 2 | Projeto 3 |
+|---|---|---|---|
+| Execução 1 (CRITICAL/HIGH/MEDIUM/LOW = total) | 4/3/5/6 = 18 | 3/5/5/4 = 17 | 3/2/6/6 = 17 |
+| Execução 2 (CRITICAL/HIGH/MEDIUM/LOW = total) | 4/3/6/6 = 19 | 3/5/3/6 = 17 | 3/2/6/8 = 19 |
+| Achados "fora do catálogo" (execução 1 → 2) | 3 → 0 | 1 → 0 | 2 → 0 |
+
+- Validação de entrada, CORS permissivo e imports sem uso passaram a sair com as entradas novas
+  (AP-19 a AP-21). O bind em todas as interfaces virou achado próprio (AP-22), separado do debug:
+  no projeto 2, que não tem flag de debug, só ele aparece.
+- Nenhum título "Callback hell". No projeto 2, o aninhamento de callbacks do `sqlite3` ficou só
+  nas APIs deprecated (AP-18), e o achado de transação (AP-10) trata só da falta de atomicidade.
+- O falso positivo do projeto 3 sumiu: o achado de transação aponta o `seed.py` e registra que o
+  `backref` já anula o `category_id`. O projeto 3 também passou a acusar o `CORS(app)` que a
+  execução 1 não tinha apontado.
+- Nos projetos 1 e 2, as linhas órfãs no delete ficaram registradas como risco, sem proposta de
+  mudar o comportamento.
 
 Relatórios completos: [`reports/audit-project-1.md`](reports/audit-project-1.md),
 [`reports/audit-project-2.md`](reports/audit-project-2.md) e

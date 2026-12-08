@@ -1,3 +1,13 @@
+# Relatório de auditoria — ecommerce-api-legacy
+
+Este arquivo guarda duas execuções da skill `/refactor-arch` sobre o mesmo código original:
+
+- **Execução 1:** versão 1 da skill, Fases 1 a 3. É a que guiou a refatoração entregue.
+- **Execução 2:** versão 2 da skill (depois da iteração pós-execução), só Fases 1 e 2, com
+  resposta "n" na pausa. Serve de comparação: nada do projeto foi alterado.
+
+## Execução 1 — versão 1 da skill (Fases 1 a 3)
+
 ```
 ================================
 ARCHITECTURE AUDIT REPORT
@@ -224,3 +234,141 @@ Total: 17 findings
 
 Phase 2 complete. Proceed with refactoring (Phase 3)? [y/n]
 ```
+
+## Execução 2 — versão 2 da skill (só Fases 1 e 2)
+
+Rodada em 2026-12-08 sobre o código original (commit `7aa815b`), numa cópia isolada do
+repositório, com a versão atual da skill. A resposta à pausa foi "n": nenhum arquivo do projeto foi
+alterado, e a refatoração entregue continua a da execução 1.
+
+```
+================================
+ARCHITECTURE AUDIT REPORT
+================================
+Project: ecommerce-api-legacy
+Stack:   JavaScript (Node.js) + Express 4
+Files:   3 analyzed | ~180 lines of code
+
+## Summary
+CRITICAL: 3 | HIGH: 5 | MEDIUM: 3 | LOW: 6
+
+## Findings
+
+### [CRITICAL] Hardcoded credentials and secrets
+File: src/utils.js:2-5
+Description: O objeto `config` traz no código-fonte o usuário e a senha do banco (`sen***`), uma chave live do gateway de pagamento (`pk_live_***`) e o usuário SMTP. Nada disso vem do ambiente. dbUser, dbPass e smtpUser nem são usados pelo código.
+Impact: Quem lê o repositório tem a chave de produção do gateway e a senha do banco. Trocar essas credenciais exige mudar o código e fazer deploy.
+Recommendation: Criar o módulo `src/config/` lendo de variáveis de ambiente. O segredo usado (chave do gateway) fica sem default e o boot falha se faltar. Os literais mortos são removidos. A porta passa a vir de `PORT`, com default 3000. Tudo fica documentado em `.env.example` com placeholders.
+
+### [CRITICAL] Sensitive data exposed in responses and logs
+File: src/AppManager.js:45
+Description: O checkout escreve no console o número completo do cartão (`cc`) e a chave do gateway em texto claro.
+Impact: Violação de PCI-DSS e incidente de LGPD: o PAN e a chave live vão para qualquer coletor de log.
+Recommendation: Remover o log do PAN e da chave. Se for preciso registrar algo, registrar só o cartão mascarado (últimos 4 dígitos) por meio de um logger central.
+
+### [CRITICAL] God class or God module
+File: src/AppManager.js:4-139
+Description: A classe `AppManager` abre a conexão (:7), cria as tabelas e insere o seed (:10-23) e registra as três rotas com SQL e regras dentro delas (:25, 28, 80, 131). O `src/utils.js` mistura configuração, cache global e criptografia.
+Impact: Nenhuma camada pode ser testada ou trocada isoladamente, e toda mudança mexe no mesmo arquivo.
+Recommendation: Separar em config, database (conexão, schema, seed), models (acesso a dados por tabela), controllers (regras), routes (mapeamento HTTP), middlewares (erro e autenticação) e um `app.js` que só compõe as peças.
+
+### [HIGH] Missing or forgeable authentication on sensitive routes
+File: src/AppManager.js:80, 131
+Description: `GET /api/admin/financial-report` expõe a receita e os nomes dos alunos, e `DELETE /api/users/:id` apaga usuários. Nenhuma das duas exige autenticação, e não há nenhum mecanismo de auth no projeto.
+Impact: Qualquer requisição anônima lê dados financeiros ou apaga contas.
+Recommendation: Criar um middleware de autorização administrativa que exige `Authorization: Bearer <token>`, com o token lido da variável `ADMIN_TOKEN` (sem default), e aplicá-lo às duas rotas. Isso muda o contrato (veja Breaking changes).
+
+### [HIGH] Missing input validation
+File: src/AppManager.js:29-35, 46; src/utils.js:20
+Description: O checkout verifica só a presença dos campos (:35), sem checar tipos. `cc.startsWith` (:46) e `Buffer.from(pwd)` (utils.js:20) quebram com TypeError quando `card` ou `pwd` chegam como número, e `c_id` não é validado como inteiro. Severidade elevada para HIGH porque a exceção é lançada dentro de um callback do sqlite3, sem nenhum handler.
+Impact: Uma única requisição malformada, por exemplo `"card": 4111...` como número, derruba o processo inteiro (DoS para todos os clientes).
+Recommendation: Validar no controller os tipos de `usr`, `eml`, `pwd` (opcional) e `card` (strings não vazias) e de `c_id` (inteiro positivo), respondendo 400 "Bad Request", a mesma resposta que o código já dá hoje.
+
+### [HIGH] Weak or reversible password handling
+File: src/utils.js:17-23; src/AppManager.js:18, 68
+Description: `badCrypto` gera o "hash" repetindo os 2 primeiros caracteres do base64 da senha e truncando em 10. É determinístico, sem sal e trivialmente reversível por força bruta. O seed grava a senha em texto claro (:18, valor mascarado), e o checkout usa a senha padrão literal `123***` quando `pwd` falta (:68).
+Impact: Um dump do banco revela as senhas na hora, e todo usuário criado sem `pwd` compartilha a mesma senha conhecida.
+Recommendation: Usar `crypto.scrypt` com sal aleatório (módulo nativo, sem dependência nova). Sem `pwd`, gerar uma senha aleatória que nunca é impressa. A senha do usuário do seed vem de `SEED_USER_PASSWORD` (ou é aleatória) e também é gravada com hash.
+
+### [HIGH] Business logic and data access inside controllers
+File: src/AppManager.js:37-75, 83-128
+Description: Os handlers de rota fazem SQL direto e aplicam as regras de negócio: busca do curso ativo, criação do usuário, decisão de aprovação do pagamento, matrícula, pagamento e auditoria no checkout; soma de receita e montagem da lista de alunos no relatório.
+Impact: As regras não podem ser testadas nem reutilizadas sem HTTP e banco.
+Recommendation: Mover o SQL para models (`UserModel`, `CourseModel`, `EnrollmentModel`, `PaymentModel`, `AuditLogModel`) e as regras para controllers (`CheckoutController`, `ReportController`, `UserController`). As rotas só traduzem a requisição para a resposta.
+
+### [HIGH] Mutable global state and shared connection
+File: src/utils.js:9-10, 14, 25; src/AppManager.js:59
+Description: `globalCache` e `totalRevenue` são `let` de módulo. O checkout grava no cache global (:59) e o cache nunca é lido. `totalRevenue` é exportado por valor (utils.js:25), então quem importa nunca vê atualizações, e ele nunca é atualizado.
+Impact: Acoplamento oculto e estado que vaza entre requisições e testes, e o cache cresce sem limite.
+Recommendation: Remover o cache global e o contador mortos. O estado vive no banco, e a conexão é criada no módulo de database e injetada nos models.
+
+### [MEDIUM] Multi-step writes without a transaction
+File: src/AppManager.js:50, 54, 57, 69; src/AppManager.js:133
+Description: O checkout grava usuário (:69), matrícula (:50), pagamento (:54) e auditoria (:57) em passos separados, sem BEGIN/COMMIT. O DELETE de usuário (:133) deixa matrículas e pagamentos órfãos: não há FK nem cascata, e a própria mensagem de resposta admite isso.
+Impact: Uma falha no meio deixa matrícula sem pagamento ou usuário sem matrícula, e o delete deixa linhas que apontam para usuários inexistentes.
+Recommendation: Envolver as escritas do checkout numa transação (BEGIN/COMMIT/ROLLBACK). O comportamento do delete em relação aos filhos é regra de negócio e NÃO será alterado: o risco de órfãos fica registrado.
+
+### [MEDIUM] Swallowed or generic error handling
+File: src/AppManager.js:38, 57, 92, 104, 106, 133
+Description: O erro de banco vira 404 "Curso não encontrado" (:38). Os erros são ignorados nos callbacks de auditoria (:57), relatório (:92, :104, :106) e delete (:133, que responde sucesso mesmo com falha). Em :92, um erro deixa `enrollments` undefined e `enrollments.length` derruba o processo. Não há handler central de erro.
+Impact: Falhas reais viram respostas de sucesso ou derrubam o servidor, e os logs não registram a causa.
+Recommendation: Propagar os erros via async/await para um middleware central `(err, req, res, next)` que registra a causa e responde 500 com o mesmo corpo texto já usado ("Erro DB"). Os casos de 404 e 400 continuam como estão.
+
+### [MEDIUM] N+1 queries
+File: src/AppManager.js:89-106
+Description: O relatório faz 1 consulta por curso (:92) e, para cada matrícula, mais 2 consultas (usuário em :104 e pagamento em :106) dentro de `forEach` aninhados.
+Impact: O número de round trips cresce com cursos × matrículas, e o relatório fica lento com volume.
+Recommendation: Carregar cursos e matrículas com usuários e pagamentos em uma consulta com LEFT JOIN no model e agregar no controller, preservando o formato `{course, revenue, students:[{student, paid}]}`.
+
+### [LOW] Deprecated APIs
+File: src/AppManager.js:37, 40, 50, 54, 57, 69, 83, 92, 104, 106, 133 (contadores manuais :86, 93, 97, 117, 120)
+Description: Todo o acesso usa o estilo callback do driver `sqlite3` (`db.get/run/all(sql, params, (err, …) => …)`), com callback hell de até 6 níveis e contadores manuais (`coursesPending`, `enrPending`) para saber quando responder.
+Impact: Um código frágil, difícil de ler e propenso a respostas duplicadas ou perdidas e a exceções não capturadas.
+Recommendation: async/await sobre um wrapper de promise do próprio projeto (`util.promisify` / `new Promise` em volta de `run/get/all`), sem dependência nova.
+
+### [LOW] Server bound to all interfaces
+File: src/app.js:12
+Description: `app.listen(config.port, cb)` não passa host, então escuta em todas as interfaces.
+Impact: Em desenvolvimento, o serviço fica acessível pela rede inteira, e o endereço não muda por ambiente.
+Recommendation: Ler `HOST` do ambiente com default `127.0.0.1` e passá-lo ao `listen`.
+
+### [LOW] Print or console logging
+File: src/utils.js:13; src/app.js:13
+Description: Os logs são feitos com `console.log` solto, sem nível nem contexto.
+Impact: Não dá para filtrar por nível nem mascarar dados de forma centralizada.
+Recommendation: Criar um logger mínimo em `src/utils/logger.js` (níveis info/error, timestamp) e usá-lo no boot e no handler de erro.
+
+### [LOW] Magic numbers
+File: src/AppManager.js:46
+Description: A regra de aprovação do pagamento é o literal `"4"` (prefixo do cartão) dentro do handler.
+Impact: O significado da regra se perde, e mudá-la exige procurar no código.
+Recommendation: Criar a constante nomeada `APPROVED_CARD_PREFIX` no controller de checkout, sem mudar o comportamento.
+
+### [LOW] Cryptic names
+File: src/AppManager.js:29-33
+Description: As variáveis internas `u`, `e`, `p`, `cid`, `cc` escondem o significado. Os nomes externos (`usr`, `eml`, `pwd`, `c_id`, `card`) fazem parte do contrato HTTP.
+Impact: Quem lê precisa fazer engenharia reversa do handler.
+Recommendation: Renomear só as variáveis internas (`name`, `email`, `password`, `courseId`, `cardNumber`). Os campos do JSON de entrada ficam como estão.
+
+### [LOW] Unused imports and dead code
+File: src/AppManager.js:2; src/utils.js:25
+Description: `totalRevenue` é importado e nunca usado (AppManager.js:2), e `globalCache` é exportado sem nenhum consumidor (utils.js:25).
+Impact: Engana quem lê sobre as dependências reais e o estado vivo.
+Recommendation: Remover os imports e exports mortos junto com o estado global.
+
+## Breaking changes proposed
+- `GET /api/admin/financial-report` e `DELETE /api/users/:id` passam a exigir o header `Authorization: Bearer <ADMIN_TOKEN>` (token vindo da variável de ambiente `ADMIN_TOKEN`). Sem ele ou com o token errado, a resposta é 401 com o texto "Unauthorized". Com o token válido, a resposta é a mesma de hoje.
+- `POST /api/checkout` com tipos inválidos (`card`, `usr`, `eml` ou `pwd` que não sejam string; `c_id` que não seja inteiro positivo) passa a responder 400 "Bad Request" em vez de derrubar o processo.
+- Caminhos de erro de banco que hoje derrubam o processo ou fingem sucesso passam a responder 500 "Erro DB":
+  - o relatório, quando uma consulta falha;
+  - o DELETE, quando a exclusão falha.
+  Nas respostas de sucesso, rotas, status e chaves não mudam.
+
+================================
+Total: 17 findings
+================================
+
+Phase 2 complete. Proceed with refactoring (Phase 3)? [y/n]
+```
+
+Resposta do usuário: **n** (Fase 3 não executada; nada foi alterado no projeto).
