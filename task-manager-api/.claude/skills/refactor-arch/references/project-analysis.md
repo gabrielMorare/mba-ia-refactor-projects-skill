@@ -141,23 +141,7 @@ not have.
 
 ## 8. Phase 1 banner format
 
-Print exactly this block, one field per line, in this order, with the values you found:
-
-```
-================================
-PHASE 1: PROJECT ANALYSIS
-================================
-Language:      <language>
-Framework:     <framework + version>
-Dependencies:  <short comma-separated list>
-Domain:        <domain in one line>
-Architecture:  <class + one-sentence justification naming files>
-Source files:  <N> files analyzed
-DB tables:     <table names, comma-separated>
-================================
-```
-
-Rules for the values:
+The banner format is the block in SKILL.md, Phase 1, step 3. Rules for the values:
 
 - `Dependencies`: at most about eight names, most relevant first.
 - `DB tables`: exact names; when there is no database write `none`.

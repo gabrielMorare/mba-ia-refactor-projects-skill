@@ -120,7 +120,9 @@ def get_product(product_id):
 
 ### 6.1 Configuration
 - One config module reads every setting (port, debug flag, database path, secret keys, external
-  keys) from environment variables, with a development default clearly marked as such.
+  keys) from environment variables. Only non-secret settings (port, host, database path) get a
+  development default; a secret has no default, and a missing one must fail the boot with a clear
+  message.
 - A `.env.example` lists the variable names with placeholder values, never a real secret.
 - No other module reads the environment directly; they import the config.
 

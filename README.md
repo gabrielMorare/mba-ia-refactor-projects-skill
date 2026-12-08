@@ -106,7 +106,7 @@ flowchart TD
   escrevem no projeto, não sobem a aplicação e não instalam dependências.
 - **Contrato HTTP preservado.** A Fase 3 começa por uma linha de base (sobe a app original e
   registra status e chaves de cada endpoint seguro) e termina comparando todos os endpoints com
-  ela. Mudança de comportamento só entra se estiver em "Breaking changes propostos" e o "y"
+  ela. Mudança de comportamento só entra se estiver em "Breaking changes proposed" e o "y"
   a cobrir.
 - **Segurança do próprio processo.** Nada de segredo, hash ou CPF em log ou relatório (valores
   mascarados), nada de `git commit` pela skill, testes de escrita só contra banco temporário.
@@ -154,13 +154,13 @@ correspondente no playbook.
 
 ### Desafios e soluções
 
-- **Árvore de processos no Windows.** Na sonda, o `python.exe` da `.venv` é um launcher que cria um
+- **Árvore de processos no Windows.** Ao subir os projetos antes de escrever a skill, o `python.exe` da `.venv` é um launcher que cria um
   processo filho e, com `debug=True`, o reloader cria outro; matar só o PID da porta deixou o
   servidor vivo ocupando a 5000, e o projeto 3 passou a devolver 404 do processo errado. A Fase 3
   agora sobe a app sem reloader, encerra a **árvore** (`taskkill //PID <pid> //T //F` no Windows,
   grupo de processos no Unix) e confere a porta livre antes e depois.
-- **APIs deprecated confirmadas em runtime.** Em vez de supor, a sonda instalou as versões
-  fixadas e viu o `LegacyAPIWarning` de `Query.get()` e o `DeprecationWarning` de
+- **APIs deprecated confirmadas em runtime.** Em vez de supor, os projetos foram instalados com as versões
+  fixadas e mostraram o `LegacyAPIWarning` de `Query.get()` e o `DeprecationWarning` de
   `datetime.utcnow()` no projeto 3; só então a entrada AP-18 foi escrita.
 - **Porta 5000 compartilhada.** Projetos 1 e 3 usam a mesma porta; a skill checa a porta livre
   antes de subir e as instruções abaixo pedem um projeto por vez.

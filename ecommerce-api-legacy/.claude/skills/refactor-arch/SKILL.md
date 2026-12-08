@@ -29,7 +29,7 @@ será gravado (veja a Fase 2). Sem argumento, o relatório só é impresso.
 3. **Contrato HTTP preservado.** Toda rota original (método + caminho) continua existindo, com o
    mesmo formato de resposta (status, chaves do JSON, tipos). Mudança de comportamento só é
    permitida por segurança, e só se estiver listada no relatório como "Breaking changes
-   propostos" e o usuário tiver confirmado com o "y".
+   proposed" e o usuário tiver confirmado com o "y".
 4. **Sem segredo em log nem em relatório.** Não imprima senha, token, chave de API, hash de
    senha, CPF, número de cartão nem conteúdo de arquivo de credenciais; cite só o arquivo:linha e
    mascare o valor (`abc***`). Dado que você inventar para testar é sempre fictício.
@@ -96,7 +96,7 @@ Objetivo: achar os problemas, classificar por severidade e pedir a confirmação
    - `## Summary` com a contagem por severidade;
    - `## Findings` **ordenados** de CRITICAL a LOW e, dentro da severidade, pelo maior impacto;
    - cada achado com `File:`, `Description:`, `Impact:` e `Recommendation:`;
-   - uma seção **Breaking changes propostos** listando toda mudança de comportamento visível
+   - uma seção **Breaking changes proposed** listando toda mudança de comportamento visível
      por quem chama a API (ex.: rota que passará a exigir autenticação, campo sensível que deixa
      de ser devolvido). Se não houver, diga "nenhum";
    - o total de achados e, na última linha, a pergunta de confirmação.
@@ -149,18 +149,22 @@ Objetivo: reestruturar para MVC sem quebrar o contrato HTTP e provar que funcion
   (consultas parametrizadas), models, controllers, rotas/views, tratamento de erro, APIs
   deprecated. Mantenha o app executável entre os passos quando possível.
 - Aplique só o que o relatório listou. Mantenha rotas, métodos e formato de resposta
-  (regra 3); só as "Breaking changes propostos" confirmadas podem mudar o comportamento.
-- Segredos saem do código para variáveis de ambiente com valor padrão de desenvolvimento claramente
-  marcado; documente-as em um arquivo de exemplo (`.env.example`), nunca com valor real.
+  (regra 3); só as "Breaking changes proposed" confirmadas podem mudar o comportamento.
+- Configuração não secreta (porta, host, caminho do banco, debug desligado) sai para variáveis de
+  ambiente com default seguro de desenvolvimento. Segredo (chave, senha, token, credencial) não tem
+  default: se faltar, o boot falha com mensagem clara. Documente todas as variáveis em
+  `.env.example` com placeholders, nunca com o valor antigo.
 - Instalar dependência nova só se a refatoração exigir, e só a de menor impacto; avise o usuário.
 
 ### Passo 3 — Validar
 
 1. **Boot**: suba a aplicação refatorada **sem reloader/modo watch** (um único processo previsível),
-   guardando o PID, e espere a porta responder. Erro de boot é falha de validação.
+   guardando o PID, e espere a porta responder. Como segredo não tem default, passe valores
+   **fictícios** aos segredos por variáveis de ambiente no comando de boot, para a validação não
+   falhar por falta deles. Erro de boot é falha de validação.
 2. **Endpoints**: chame **todos** os endpoints do inventário da Fase 1 (método + rota original)
    e compare com a linha de base: mesmo status e mesmas chaves/tipos. Divergência só é aceitável
-   se estiver nos "Breaking changes propostos" confirmados.
+   se estiver nos "Breaking changes proposed" confirmados.
 3. **Escrita**: teste os endpoints que gravam (criar, atualizar, apagar) contra um banco
    **temporário ou em memória**, apontando a configuração para ele por variável de ambiente;
    nunca contra o banco do projeto. Dados do teste são fictícios.
@@ -194,7 +198,8 @@ PHASE 3: REFACTORING COMPLETE
 ================================
 ```
 
-Termine lembrando que nada foi commitado e que o usuário deve revisar o diff.
+Liste também as variáveis de ambiente que o usuário precisa definir para subir a app (nomes, nunca
+valores). Termine lembrando que nada foi commitado e que o usuário deve revisar o diff.
 
 ## Quando parar e perguntar
 
@@ -203,4 +208,4 @@ Termine lembrando que nada foi commitado e que o usuário deve revisar o diff.
 - O projeto não expõe API HTTP: faça as Fases 1 e 2 normalmente, e na Fase 3 valide por boot e
   pelos pontos de entrada equivalentes, dizendo isso no checklist.
 - Dúvida sobre se uma mudança altera o contrato HTTP: trate como alteração e leve ao relatório
-  como "Breaking changes propostos" antes da pausa, em vez de decidir sozinho na Fase 3.
+  como "Breaking changes proposed" antes da pausa, em vez de decidir sozinho na Fase 3.

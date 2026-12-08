@@ -53,9 +53,15 @@ const config = { dbPassword: 'example-password', apiKey: 'example-key', port: 30
 **After**
 ```javascript
 // src/config/index.js
+function required(name) {
+  const value = process.env[name];
+  if (!value) throw new Error(`Missing required environment variable: ${name}`);
+  return value;
+}
+
 module.exports = {
-  dbPassword: process.env.DB_PASSWORD,
-  apiKey: process.env.PAYMENT_API_KEY,
+  dbPassword: required('DB_PASSWORD'),
+  apiKey: required('PAYMENT_API_KEY'),
   port: Number(process.env.PORT) || 3000,
 };
 ```
@@ -227,7 +233,7 @@ def create_task(data):
 
 # controllers/task_controller.py
 def create():
-    task = task_service.create_task(request.get_json())
+    task_service.create_task(request.get_json())
     return jsonify({"ok": True}), 201
 ```
 
