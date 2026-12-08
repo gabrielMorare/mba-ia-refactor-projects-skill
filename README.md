@@ -182,7 +182,8 @@ correspondente no playbook.
   e levou ao `SKILL.md` regras curtas para a Fase 3: porta conferida antes de subir, senha do seed
   por variável de ambiente (ou aleatória), rota com autenticação nova validada com e sem a
   credencial e listas sem ordem comparadas como conjunto. Integridade de dados passou a ser regra
-  de negócio: o relatório registra o risco e a refatoração não a altera.
+  de negócio: o relatório registra o risco e a refatoração não a altera. Os relatórios em
+  `reports/` são da versão anterior e foram mantidos como registro das execuções.
 
 ## Resultados
 
