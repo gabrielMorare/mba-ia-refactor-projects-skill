@@ -110,7 +110,7 @@ def get_product(product_id):
 ```python
 # Bad: raw SQL, business rule and print in the handler
 def get_product(product_id):
-    cur.execute("SELECT * FROM produtos WHERE id = " + str(product_id))
+    cur.execute("SELECT * FROM products WHERE id = " + str(product_id))
     print("buscando produto")
     row = cur.fetchone()
     return jsonify({"price": row[2] * 1.1})
@@ -204,6 +204,9 @@ server.js        or index.js: requires app and calls listen
   change and the user confirmed it (for example, removing a password field from a response).
   Record each applied one in the final summary.
 - Fixing a security flaw never justifies silently changing a success response.
+- Data integrity (orphan rows, missing cascade on delete) is a business rule: the report records
+  the risk, and the refactoring does not change what a delete does to the related rows. Wrapping
+  the existing writes in a transaction is structure and is allowed.
 
 ## 12. Golden Rules
 

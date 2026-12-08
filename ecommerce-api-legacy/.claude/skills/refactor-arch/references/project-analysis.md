@@ -59,25 +59,37 @@ function), whether it is a module-level global shared by all requests, and how t
 The inventory is the list Phase 3 uses to prove the contract was preserved, so it must be
 complete. For each route record: HTTP method, path, handler function and the file:line.
 
-| Framework | Where routes are registered | Grep pattern (ERE) |
-|---|---|---|
-| Flask | decorators and `add_url_rule`; blueprints add a prefix in `register_blueprint(..., url_prefix=)` | `@\w+\.route\(`, `add_url_rule\(`, `Blueprint\(`, `register_blueprint\(` |
-| Django | `urls.py` with `path(` / `re_path(` and `include(` | `path\(`, `re_path\(`, `include\(` |
-| FastAPI | decorators on `app` or `APIRouter` | `@\w+\.(get\|post\|put\|patch\|delete)\(`, `include_router\(` |
-| Express / Koa / Fastify | calls on `app` or `router` | `\.(get\|post\|put\|patch\|delete)\(\s*['"]/`, `app\.use\(['"]/`, `Router\(\)` |
-| NestJS | decorators on controllers | `@Controller\(`, `@(Get\|Post\|Put\|Patch\|Delete)\(` |
-| Spring | annotations | `@(Get\|Post\|Put\|Patch\|Delete\|Request)Mapping` |
-| Laravel | route files | `Route::(get\|post\|put\|patch\|delete)\(` |
-| Rails | `config/routes.rb` | `get ['"]`, `resources :` |
-| Go (net/http, gin, echo, chi) | handler registration | `HandleFunc\(`, `\.(GET\|POST\|PUT\|PATCH\|DELETE)\(` |
-| ASP.NET | attributes or minimal APIs | `\[Http(Get\|Post\|Put\|Delete)`, `app\.Map(Get\|Post\|Put\|Delete)\(` |
+| Framework | Where routes are registered |
+|---|---|
+| Flask | decorators and `add_url_rule`; blueprints add a prefix in `register_blueprint(..., url_prefix=)` |
+| Django | `urls.py` with `path(` / `re_path(` and `include(` |
+| FastAPI | decorators on `app` or `APIRouter` |
+| Express / Koa / Fastify | calls on `app` or `router` |
+| NestJS | decorators on controllers |
+| Spring | annotations |
+| Laravel | route files |
+| Rails | `config/routes.rb` |
+| Go (net/http, gin, echo, chi) | handler registration |
+| ASP.NET | attributes or minimal APIs |
+
+Grep patterns (ERE, run as written; every `|` is alternation):
+- Flask: `@\w+\.route\(`, `add_url_rule\(`, `Blueprint\(`, `register_blueprint\(`
+- Django: `path\(`, `re_path\(`, `include\(`
+- FastAPI: `@\w+\.(get|post|put|patch|delete)\(`, `include_router\(`
+- Express / Koa / Fastify: `\.(get|post|put|patch|delete)\(\s*['"]/`, `app\.use\(['"]/`, `Router\(\)`
+- NestJS: `@Controller\(`, `@(Get|Post|Put|Patch|Delete)\(`
+- Spring: `@(Get|Post|Put|Patch|Delete|Request)Mapping`
+- Laravel: `Route::(get|post|put|patch|delete)\(`
+- Rails: `get ['"]`, `resources :`
+- Go: `HandleFunc\(`, `\.(GET|POST|PUT|PATCH|DELETE)\(`
+- ASP.NET: `\[Http(Get|Post|Put|Delete)`, `app\.Map(Get|Post|Put|Delete)\(`
 
 Rules:
 
 - Routes can be registered far from the handler (a table of `(path, function, methods)` in one
   file and the functions in another). Read both and report the handler function name.
 - Prefixes stack: a blueprint or router prefix plus the route path gives the real path.
-- Path parameters keep their original syntax (`/produtos/<int:id>`, `/courses/:id`).
+- Path parameters keep their original syntax (`/orders/<int:id>`, `/orders/:id`).
 - A route with no method restriction accepts GET only in Flask and every method in Express
   `app.all`; record what the code says.
 
@@ -99,7 +111,7 @@ Quick tests that separate the classes:
   No: it is decoration, count it as partial at best.
 
 Write the classification as one sentence that names the files that prove it (for example
-"Monolith: all routing, SQL and rules in `AppManager.js`").
+"Monolith: all routing, SQL and rules in `OrderManager.js`").
 
 ## 5. Boot, port and seed
 
@@ -134,8 +146,8 @@ Count only the project's own source code.
 
 ## 7. Domain in one line
 
-Deduce the domain from route paths and table names (for example routes `/produtos`, `/pedidos`
-and tables `produtos`, `pedidos` mean an e-commerce API). One line, in the language of the
+Deduce the domain from route paths and table names (for example routes `/products`, `/orders`
+and tables `products`, `orders` mean an e-commerce API). One line, in the language of the
 identifiers, with the main entities in parentheses. Do not invent features that the code does
 not have.
 
