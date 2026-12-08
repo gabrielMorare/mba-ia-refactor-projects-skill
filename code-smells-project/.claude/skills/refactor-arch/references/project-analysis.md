@@ -59,18 +59,30 @@ function), whether it is a module-level global shared by all requests, and how t
 The inventory is the list Phase 3 uses to prove the contract was preserved, so it must be
 complete. For each route record: HTTP method, path, handler function and the file:line.
 
-| Framework | Where routes are registered | Grep pattern (ERE) |
-|---|---|---|
-| Flask | decorators and `add_url_rule`; blueprints add a prefix in `register_blueprint(..., url_prefix=)` | `@\w+\.route\(`, `add_url_rule\(`, `Blueprint\(`, `register_blueprint\(` |
-| Django | `urls.py` with `path(` / `re_path(` and `include(` | `path\(`, `re_path\(`, `include\(` |
-| FastAPI | decorators on `app` or `APIRouter` | `@\w+\.(get\|post\|put\|patch\|delete)\(`, `include_router\(` |
-| Express / Koa / Fastify | calls on `app` or `router` | `\.(get\|post\|put\|patch\|delete)\(\s*['"]/`, `app\.use\(['"]/`, `Router\(\)` |
-| NestJS | decorators on controllers | `@Controller\(`, `@(Get\|Post\|Put\|Patch\|Delete)\(` |
-| Spring | annotations | `@(Get\|Post\|Put\|Patch\|Delete\|Request)Mapping` |
-| Laravel | route files | `Route::(get\|post\|put\|patch\|delete)\(` |
-| Rails | `config/routes.rb` | `get ['"]`, `resources :` |
-| Go (net/http, gin, echo, chi) | handler registration | `HandleFunc\(`, `\.(GET\|POST\|PUT\|PATCH\|DELETE)\(` |
-| ASP.NET | attributes or minimal APIs | `\[Http(Get\|Post\|Put\|Delete)`, `app\.Map(Get\|Post\|Put\|Delete)\(` |
+| Framework | Where routes are registered |
+|---|---|
+| Flask | decorators and `add_url_rule`; blueprints add a prefix in `register_blueprint(..., url_prefix=)` |
+| Django | `urls.py` with `path(` / `re_path(` and `include(` |
+| FastAPI | decorators on `app` or `APIRouter` |
+| Express / Koa / Fastify | calls on `app` or `router` |
+| NestJS | decorators on controllers |
+| Spring | annotations |
+| Laravel | route files |
+| Rails | `config/routes.rb` |
+| Go (net/http, gin, echo, chi) | handler registration |
+| ASP.NET | attributes or minimal APIs |
+
+Grep patterns (ERE, run as written; every `|` is alternation):
+- Flask: `@\w+\.route\(`, `add_url_rule\(`, `Blueprint\(`, `register_blueprint\(`
+- Django: `path\(`, `re_path\(`, `include\(`
+- FastAPI: `@\w+\.(get|post|put|patch|delete)\(`, `include_router\(`
+- Express / Koa / Fastify: `\.(get|post|put|patch|delete)\(\s*['"]/`, `app\.use\(['"]/`, `Router\(\)`
+- NestJS: `@Controller\(`, `@(Get|Post|Put|Patch|Delete)\(`
+- Spring: `@(Get|Post|Put|Patch|Delete|Request)Mapping`
+- Laravel: `Route::(get|post|put|patch|delete)\(`
+- Rails: `get ['"]`, `resources :`
+- Go: `HandleFunc\(`, `\.(GET|POST|PUT|PATCH|DELETE)\(`
+- ASP.NET: `\[Http(Get|Post|Put|Delete)`, `app\.Map(Get|Post|Put|Delete)\(`
 
 Rules:
 

@@ -9,8 +9,11 @@ signals that find it, why it matters and the playbook transformation that fixes 
    signals and then read the surrounding code to confirm. A grep hit is a lead, not a finding.
 2. Report the exact file and line (or range) that you read. Several hits of the same problem
    become one finding listing all the lines.
-3. The patterns are POSIX extended regular expressions (`grep -E`). Run them with the vendored
-   and generated folders excluded (`.claude`, `.git`, `.venv`, `venv`, `node_modules`,
+3. The patterns are POSIX extended regular expressions with the GNU extensions `\w`, `\s` and
+   `\b`; they run as written in GNU `grep -E` and in ripgrep (the Grep tool). Digits are always
+   `[0-9]` (the Perl digit shorthand is not ERE), with no backreference or lookaround, and a
+   pattern never sits in a Markdown table cell: every `|` in a pattern is alternation. Run them
+   with the vendored and generated folders excluded (`.claude`, `.git`, `.venv`, `venv`, `node_modules`,
    `__pycache__`, `dist`, `build`). Example:
    `grep -rnE --include=*.py --exclude-dir=.venv --exclude-dir=.claude '<pattern>' .`
 4. Signals marked "Python", "JavaScript/TypeScript", "Java", "PHP", "Ruby", "Go" or "C#" apply to
@@ -20,6 +23,10 @@ signals that find it, why it matters and the playbook transformation that fixes 
    value.
 6. A problem the catalog does not cover but is clear in the code is reported as a normal finding,
    with a severity chosen from the scale below and a justification.
+7. One line, one finding: when two entries match the same lines, report them once, under the
+   more specific entry. The callback style of a database driver (nested callbacks, manual
+   counters) is AP-18; a multi-step write that is not atomic is AP-10, cited with the lines of
+   the writes only.
 
 ## Severity scale
 
@@ -27,8 +34,8 @@ signals that find it, why it matters and the playbook transformation that fixes 
 |---|---|
 | CRITICAL | Security failure that exposes data or lets an attacker run arbitrary actions (hardcoded credentials, SQL injection, sensitive data exposed), or a total collapse of separation of responsibilities (a God class holding database, rules and routing) |
 | HIGH | Strong violation of MVC or SOLID that makes the code hard to maintain and test (business rules inside controllers, mutable global state, missing authentication, weak password handling) |
-| MEDIUM | Standardization problems, duplication or moderate performance problems (N+1 queries, swallowed errors, missing transactions, debug mode on) |
-| LOW | Readability and cleanliness (magic numbers, cryptic names, print instead of logging, deprecated APIs still working) |
+| MEDIUM | Standardization problems, duplication or moderate performance problems (N+1 queries, swallowed errors, missing transactions, debug mode on, missing input validation) |
+| LOW | Readability and cleanliness (magic numbers, cryptic names, print instead of logging, deprecated APIs still working, permissive CORS, unused imports, bind to all interfaces) |
 
 ## Index
 
@@ -43,8 +50,8 @@ signals that find it, why it matters and the playbook transformation that fixes 
 | AP-07 | Business logic and data access inside controllers | HIGH | PT-07 |
 | AP-08 | Mutable global state and shared connection | HIGH | PT-08 |
 | AP-09 | N+1 queries | MEDIUM | PT-09 |
-| AP-10 | Callback hell and missing transaction | MEDIUM | PT-10 |
-| AP-11 | Debug mode on and bind to all interfaces | MEDIUM | PT-11 |
+| AP-10 | Multi-step writes without a transaction | MEDIUM | PT-10 |
+| AP-11 | Debug mode enabled | MEDIUM | PT-11 |
 | AP-12 | Swallowed or generic error handling | MEDIUM | PT-12 |
 | AP-13 | Misplaced responsibility between modules | MEDIUM | PT-13 |
 | AP-14 | Duplicated validation and embedded lists | LOW | PT-14 |
@@ -52,6 +59,10 @@ signals that find it, why it matters and the playbook transformation that fixes 
 | AP-16 | Print or console logging | LOW | PT-15 |
 | AP-17 | Cryptic names | LOW | PT-16 |
 | AP-18 | Deprecated APIs | LOW | PT-17 |
+| AP-19 | Missing input validation | MEDIUM | PT-18 |
+| AP-20 | Permissive CORS | LOW | PT-19 |
+| AP-21 | Unused imports and dead code | LOW | PT-20 |
+| AP-22 | Server bound to all interfaces | LOW | PT-11 |
 
 ## AP-01 — SQL injection by string concatenation
 
@@ -155,7 +166,7 @@ provided. Escalate to CRITICAL in the report when the weak hash is also returned
 - Python: `hashlib\.(md5|sha1)\(`, `\.hexdigest\(\)` over a password, `==\s*\w*senha`,
   `senha\s*=\s*["']` in seed data.
 - JavaScript/TypeScript: `createHash\(['"](md5|sha1)`, `btoa\(`, `Buffer\.from\(.*base64`,
-  functions named `*Crypto*`, `\|\|\s*["']\d{4,}["']` (default password).
+  functions named `*Crypto*`, `[|]{2}\s*["'][0-9]{4,}["']` (default password).
 - SQL: `WHERE .*(senha|password)\s*=` (password compared in the query).
 - Any language: `(md5|sha1|base64|b64encode)` near `password|senha|pass|pwd`.
 
@@ -250,38 +261,47 @@ endpoint that is fast with 10 rows stalls with 10,000.
 
 **Fix:** PT-09
 
-## AP-10 — Callback hell and missing transaction
+## AP-10 — Multi-step writes without a transaction
 
 **Severity:** MEDIUM
 
-**What it is:** deeply nested callbacks with manual counters, and multi-step writes (create
-enrollment, then payment, then audit) that are not wrapped in a transaction, so a failure in the
-middle leaves inconsistent data. A delete that ignores the callback error or leaves orphan
-rows belongs here too.
+**What it is:** multi-step writes (create enrollment, then payment, then audit) that are not
+wrapped in a transaction, so a failure in the middle leaves inconsistent data. A delete of a
+parent row that leaves orphan child rows belongs here too. The nesting of driver callbacks is
+not this entry: it is AP-18 (one line, one finding), and here only the lines of the writes are
+cited.
 
 **Detection signals:**
-- JavaScript/TypeScript: `function\s*\(err|\(err\w*(, *\w+)?\)\s*=>` appearing 3 or more times
-  nested in one handler; manual counters (`pending--`, `remaining`, `done\+\+`).
-- Callback signature that never checks `err`: `\(err\w*(, *\w+)?\)\s*=>\s*\{` with no `if \(err`.
 - Python: more than one `commit\(\)` or several `execute` writes in one handler with no
   `BEGIN|rollback|try`; `DELETE FROM` on a parent table with no delete of child rows.
+- JavaScript/TypeScript: several `INSERT|UPDATE|DELETE` statements run by one handler with no
+  `BEGIN|transaction`; a parent deleted with no handling of its children.
 - Absence check: no `BEGIN|COMMIT|ROLLBACK|transaction` in a project that makes multi-step writes.
+- ORM warning, before reporting orphans: read the mapping with
+  `relationship\(|backref|cascade|on_delete|onDelete|orphanRemoval`. In SQLAlchemy, a
+  `relationship`/`backref` without cascade already sets the children's foreign key to NULL when
+  the parent is deleted through the session; `cascade="all, delete-orphan"` deletes the
+  children. Django `on_delete`, Sequelize `onDelete` and JPA `orphanRemoval` declare the same
+  choice. Report orphans only when the mapping does not handle them.
 
 **Why it matters:** half-finished operations corrupt business data (a payment with no
-enrollment), errors disappear silently, and the nesting hides the flow.
+enrollment) and orphan rows point to records that no longer exist. Data integrity (orphans,
+missing cascade) is a business rule: the report records the risk, and Phase 3 does not change
+what a delete does to the children; wrapping the writes in a transaction is allowed.
 
 **Fix:** PT-10
 
-## AP-11 — Debug mode on and bind to all interfaces
+## AP-11 — Debug mode enabled
 
 **Severity:** MEDIUM
 
-**What it is:** the application started with debugging enabled and listening on every network
-interface; the interactive debugger can execute code remotely.
+**What it is:** the application starts with debugging enabled (framework debug flag, development
+environment hardcoded); the interactive debugger can execute code remotely. Report it only when
+debug is really on; the bind address is a separate entry, AP-22.
 
 **Detection signals:**
-- Python: `debug\s*=\s*True`, `DEBUG\s*=\s*True`, `["']DEBUG["']\]\s*=\s*True`, `host\s*=\s*["']0\.0\.0\.0["']`.
-- JavaScript/TypeScript: `listen\(\s*\w+\s*,\s*["']0\.0\.0\.0["']`, `NODE_ENV\s*=\s*["']development["']` hardcoded.
+- Python: `debug\s*=\s*True`, `DEBUG\s*=\s*True`, `["']DEBUG["']\]\s*=\s*True`.
+- JavaScript/TypeScript: `NODE_ENV\s*=\s*["']development["']` hardcoded.
 - Responses that echo the debug flag: `["']debug["']\s*:\s*(True|true)`.
 
 **Why it matters:** the Werkzeug debugger and verbose stack traces give a remote attacker code
@@ -407,27 +427,134 @@ only rename internal variables and keep the external field names).
 **Severity:** LOW
 
 **What it is:** calls to APIs that the library or the language marked as obsolete and that still
-work today but will be removed. The audit lists each use with the modern equivalent.
+work today but will be removed. The audit lists each use with the modern equivalent. The
+callback style of the Node.js `sqlite3` driver belongs here: the nested callbacks and manual
+counters (`pending--`, `remaining`, `done\+\+`) of a handler, the "callback hell", are reported
+once in this entry and not again in AP-10.
 
-**Detection signals:** the "Detection" column of the table below. For Python also look for
-`DeprecationWarning` printed when the code runs (Phase 2 only reads code; never run it).
+**Detection signals:** the patterns in the list below the table, one per obsolete API. For Python
+also look for `DeprecationWarning` printed when the code runs (Phase 2 only reads code; never run
+it).
 
-| Obsolete API | Modern equivalent | Detection (ERE) |
-|---|---|---|
-| `Model.query.get(id)` (Flask-SQLAlchemy / SQLAlchemy 2.x legacy Query API) | `db.session.get(Model, id)` | `\.query\.get\(` |
-| `Model.query.get_or_404(id)` | `db.get_or_404(Model, id)` | `\.query\.get_or_404\(` |
-| `datetime.utcnow()` (obsolete since Python 3.12) | `datetime.now(timezone.utc)` | `utcnow\(` |
-| `datetime.utcfromtimestamp(ts)` | `datetime.fromtimestamp(ts, timezone.utc)` | `utcfromtimestamp\(` |
-| `sqlite3` callback style `db.get(sql, params, (err, row) => ...)`, `db.run(..., callback)`, `db.all(..., callback)` | `async`/`await` over a promise wrapper or a promise-based driver (`sqlite`, `better-sqlite3`) | `\.(get\|run\|all\|each)\(.*,\s*(function\s*)?\(?err` |
-| `new Buffer(x)` (Node.js) | `Buffer.from(x)` / `Buffer.alloc(n)` | `new Buffer\(` |
-| `request` npm package | built-in `fetch` or `axios` | `require\(['"]request['"]\)` |
-| `body-parser` as a separate dependency (Express 4.16 and later) | `express.json()` / `express.urlencoded()` | `require\(['"]body-parser['"]\)` |
-| `@app.before_first_request` (removed in Flask 2.3) | app factory initialization or `with app.app_context()` at startup | `before_first_request` |
-| `flask.json.JSONEncoder` customization (removed in Flask 2.3) | `app.json` provider (`DefaultJSONProvider`) | `JSONEncoder` |
-| `datetime.datetime.utcnow` as a column default | `default=lambda: datetime.now(timezone.utc)` | `default\s*=\s*datetime\.utcnow` |
-| `os.popen`, `imp` module, `distutils` (Python) | `subprocess.run`, `importlib`, `setuptools` | `os\.popen\(\|^import imp$\|from distutils` |
+| Obsolete API | Modern equivalent |
+|---|---|
+| `Model.query.get(id)` (Flask-SQLAlchemy / SQLAlchemy 2.x legacy Query API) | `db.session.get(Model, id)` |
+| `Model.query.get_or_404(id)` | `db.get_or_404(Model, id)` |
+| `datetime.utcnow()` (obsolete since Python 3.12) | `datetime.now(timezone.utc)` |
+| `datetime.utcfromtimestamp(ts)` | `datetime.fromtimestamp(ts, timezone.utc)` |
+| `sqlite3` callback style `db.get(sql, params, (err, row) => ...)`, `db.run(..., callback)`, `db.all(..., callback)` | `async`/`await` over a promise wrapper or a promise-based driver (`sqlite`, `better-sqlite3`) |
+| `new Buffer(x)` (Node.js) | `Buffer.from(x)` / `Buffer.alloc(n)` |
+| `request` npm package | built-in `fetch` or `axios` |
+| `body-parser` as a separate dependency (Express 4.16 and later) | `express.json()` / `express.urlencoded()` |
+| `@app.before_first_request` (removed in Flask 2.3) | app factory initialization or `with app.app_context()` at startup |
+| `flask.json.JSONEncoder` customization (removed in Flask 2.3) | `app.json` provider (`DefaultJSONProvider`) |
+| `datetime.datetime.utcnow` as a column default | `default=lambda: datetime.now(timezone.utc)` |
+| `os.popen`, `imp` module, `distutils` (Python) | `subprocess.run`, `importlib`, `setuptools` |
+
+Patterns (ERE), in the order of the table:
+- `Model.query.get`: `\.query\.get\(`
+- `Model.query.get_or_404`: `\.query\.get_or_404\(`
+- `datetime.utcnow`: `utcnow\(`
+- `datetime.utcfromtimestamp`: `utcfromtimestamp\(`
+- `sqlite3` callback style: `\.(get|run|all|each)\(.*,\s*(function\s*)?\(?err`
+- `new Buffer`: `new Buffer\(`
+- `request` package: `require\(['"]request['"]\)`
+- `body-parser`: `require\(['"]body-parser['"]\)`
+- `before_first_request`: `before_first_request`
+- `JSONEncoder`: `JSONEncoder`
+- `utcnow` as a column default: `default\s*=\s*datetime\.utcnow`
+- `os.popen`, `imp`, `distutils`: `os\.popen\(|^import imp$|from distutils`
 
 **Why it matters:** the code breaks on the next major upgrade of the language or library, and
 the warnings pollute the logs today.
 
 **Fix:** PT-17
+
+## AP-19 — Missing input validation
+
+**Severity:** MEDIUM
+
+**What it is:** request data used with no check of type or shape: a number arrives as a string,
+the body is not JSON, a field is missing, and the code compares, converts or measures it anyway,
+so a common malformed request becomes a 500 instead of a 400. A presence check (`if not x`) is
+not a type check. Escalate to HIGH in the report when the untyped input crashes the process (an
+exception thrown inside a callback with no handler takes the server down for every client).
+
+**Detection signals:**
+- Python: `=\s*request\.(get_json\(\)|json)\s*$` (body read with no schema),
+  `\b(int|float)\(\s*[a-z_]+\s*\)` (conversion with no `try`),
+  `\blen\(\s*[a-z_]+\s*\)\s*[<>]` (length of a value whose type was not checked).
+- JavaScript/TypeScript: `=\s*req\.(body|query|params)\.\w+` (field read straight from the
+  request), `if\s*\(\s*!\w+\s*[|]{2}` (checks presence only), and string methods called on
+  request data: `\.(startsWith|endsWith|trim|toLowerCase|toUpperCase|split)\(|Buffer\.from\(\s*\w+\s*\)`.
+- Absence check: no match for `isinstance\(|typeof |Schema\(|\.load\(|validate|joi|zod|yup|express-validator|celebrate`
+  in the handlers or in a validation layer they call.
+- Read the handler to confirm: a hit is a finding only when the value reaches a comparison, a
+  conversion or a method call with no type check before it.
+
+**Why it matters:** a typo in a client turns into a server error, the logs fill with stack
+traces, and in a callback-based server one bad request can stop the service for everyone.
+
+**Fix:** PT-18
+
+## AP-20 — Permissive CORS
+
+**Severity:** LOW
+
+**What it is:** Cross-Origin Resource Sharing opened to every origin with no configuration, so
+any website can call the API from a user's browser and the allowed origins cannot change per
+environment. Escalate to MEDIUM in the report when the same setup also allows credentials
+(cookies or authorization headers) for any origin.
+
+**Detection signals:**
+- Python: `CORS\(\s*app\s*\)`, `origins\s*=\s*["']\*["']`.
+- JavaScript/TypeScript: `cors\(\s*\)`, `origin\s*:\s*(["']\*["']|true)`.
+- Any language: `Access-Control-Allow-Origin["']?\s*[:,]\s*["']\*`.
+- Escalation: `supports_credentials\s*=\s*True|credentials\s*:\s*true` in the same setup.
+
+**Why it matters:** the allowed origins are a deployment decision that the code hardwires; with
+credentials, a malicious page can call the API as the logged-in user.
+
+**Fix:** PT-19
+
+## AP-21 — Unused imports and dead code
+
+**Severity:** LOW
+
+**What it is:** imports that nothing in the file uses and functions or methods that nothing
+calls; they mislead the reader about the dependencies and hide which code is alive.
+
+**Detection signals:**
+- Python: `^import \w+(\s*,\s*\w+)+` (several modules in one line, a hint), then, for every name
+  bound by an `import` or `from ... import` line, `grep -cw '<name>' <file>` equal to 1 means
+  only the import line mentions it (unused).
+- JavaScript/TypeScript: `require\(['"][^'"]+['"]\)` and `^import .* from`, with the same count
+  test on the bound name.
+- Dead code: `def (\w+)\(` (Python) or `function (\w+)\(` (JavaScript/TypeScript) whose
+  `grep -rnw '<name>' .` (vendored folders excluded) finds only the definition.
+- Pitfall: an import kept for its side effect (it registers models, routes or a plugin) is not
+  unused; read what the module does on import before reporting it.
+
+**Why it matters:** the reader cannot tell the real dependencies, dead helpers drift from the
+live rules, and unused modules still load at boot.
+
+**Fix:** PT-20
+
+## AP-22 — Server bound to all interfaces
+
+**Severity:** LOW
+
+**What it is:** the bind address written in the code as every network interface (`0.0.0.0`, or
+a Node.js `listen` with no host, which also means every interface), so a development process is
+reachable from the whole network and the address cannot change per environment. It is reported
+apart from AP-11: that entry is the debugger, this one is the address.
+
+**Detection signals:**
+- Python: `host\s*=\s*["']0\.0\.0\.0["']`.
+- JavaScript/TypeScript: `\.listen\(\s*[A-Za-z_][A-Za-z0-9_.]*\s*(\)|,\s*(\(|function|async))`
+  (port only, no host) and `\.listen\([^)]*["']0\.0\.0\.0["']`.
+
+**Why it matters:** a local service is exposed to the network by default; containers do need
+every interface, so the fix moves the address to configuration instead of forbidding it.
+
+**Fix:** PT-11
