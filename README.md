@@ -176,14 +176,15 @@ correspondente no playbook.
 
 | Severidade | Projeto 1 (code-smells-project) | Projeto 2 (ecommerce-api-legacy) | Projeto 3 (task-manager-api) |
 |---|---|---|---|
-| CRITICAL | 4 | _a preencher após a execução_ | _a preencher após a execução_ |
-| HIGH | 3 | _a preencher após a execução_ | _a preencher após a execução_ |
-| MEDIUM | 5 | _a preencher após a execução_ | _a preencher após a execução_ |
-| LOW | 6 | _a preencher após a execução_ | _a preencher após a execução_ |
-| **Total** | **18** | _a preencher após a execução_ | _a preencher após a execução_ |
+| CRITICAL | 4 | 3 | _a preencher após a execução_ |
+| HIGH | 3 | 5 | _a preencher após a execução_ |
+| MEDIUM | 5 | 5 | _a preencher após a execução_ |
+| LOW | 6 | 4 | _a preencher após a execução_ |
+| **Total** | **18** | **17** | _a preencher após a execução_ |
 
-Relatórios completos: [`reports/audit-project-1.md`](reports/audit-project-1.md), `reports/audit-project-2.md` e
-`reports/audit-project-3.md` (projetos 2 e 3: _a preencher após a execução_).
+Relatórios completos: [`reports/audit-project-1.md`](reports/audit-project-1.md),
+[`reports/audit-project-2.md`](reports/audit-project-2.md) e `reports/audit-project-3.md`
+(projeto 3: _a preencher após a execução_).
 
 ### Estrutura antes e depois
 
@@ -227,7 +228,22 @@ ecommerce-api-legacy/src/
 └── utils.js          # configuração com credenciais hardcoded
 ```
 
-Depois: _a preencher após a execução_
+Depois (28 arquivos-fonte em camadas, 690 linhas):
+
+```text
+ecommerce-api-legacy/
+├── .env.example                # variáveis com placeholders
+└── src/
+    ├── server.js               # entry point: config, banco, schema/seed e listen em HOST:PORT
+    ├── app.js                  # composition root: services, controllers, rotas e erro (sem listen)
+    ├── config/                 # index.js (único leitor do ambiente), database.js (Promise + transação), schema.js
+    ├── models/                 # user, course, enrollment, payment, auditLog e financialReport (JOIN único)
+    ├── services/               # checkout (transação), relatório, usuário e gateway simulado
+    ├── controllers/            # checkout, financialReport e user: validam a entrada e respondem
+    ├── routes/                 # checkout, admin e user; rotas e métodos idênticos
+    ├── middlewares/            # requireAdmin (X-Admin-Token), asyncHandler e errorHandler
+    └── utils/                  # logger, password (scrypt), errors e boundedCache
+```
 
 **Projeto 3 — task-manager-api**
 
@@ -250,25 +266,25 @@ Para cada projeto, o checklist abaixo (do enunciado) é preenchido ao final da e
 
 | Item | Projeto 1 | Projeto 2 | Projeto 3 |
 |---|---|---|---|
-| Fase 1: linguagem detectada | ✓ Python | _a preencher após a execução_ | _a preencher após a execução_ |
-| Fase 1: framework detectado | ✓ Flask 3.1.1 | _a preencher após a execução_ | _a preencher após a execução_ |
-| Fase 1: domínio descrito | ✓ e-commerce (produtos, usuários, pedidos) | _a preencher após a execução_ | _a preencher após a execução_ |
-| Fase 1: número de arquivos analisados | ✓ 4 | _a preencher após a execução_ | _a preencher após a execução_ |
-| Fase 2: relatório segue o template | ✓ | _a preencher após a execução_ | _a preencher após a execução_ |
-| Fase 2: arquivo e linhas exatos | ✓ (conferidos por amostragem) | _a preencher após a execução_ | _a preencher após a execução_ |
-| Fase 2: ordenado CRITICAL a LOW | ✓ | _a preencher após a execução_ | _a preencher após a execução_ |
-| Fase 2: mínimo de 5 findings | ✓ 18 | _a preencher após a execução_ | _a preencher após a execução_ |
-| Fase 2: APIs deprecated detectadas | ✓ busca feita, nenhuma no projeto | _a preencher após a execução_ | _a preencher após a execução_ |
-| Fase 2: pausa antes da Fase 3 | ✓ | _a preencher após a execução_ | _a preencher após a execução_ |
-| Fase 3: estrutura MVC | ✓ | _a preencher após a execução_ | _a preencher após a execução_ |
-| Fase 3: configuração extraída | ✓ `config.py` + `.env.example` | _a preencher após a execução_ | _a preencher após a execução_ |
-| Fase 3: models criados | ✓ 5 models | _a preencher após a execução_ | _a preencher após a execução_ |
-| Fase 3: views/routes separadas | ✓ 5 blueprints | _a preencher após a execução_ | _a preencher após a execução_ |
-| Fase 3: controllers com o fluxo | ✓ 5 controllers + 4 services | _a preencher após a execução_ | _a preencher após a execução_ |
-| Fase 3: error handling centralizado | ✓ `middlewares/error_handler.py` | _a preencher após a execução_ | _a preencher após a execução_ |
-| Fase 3: entry point claro | ✓ `app.py` (`create_app`) | _a preencher após a execução_ | _a preencher após a execução_ |
-| Fase 3: aplicação inicia sem erros | ✓ | _a preencher após a execução_ | _a preencher após a execução_ |
-| Fase 3: endpoints originais respondem | ✓ 19 rotas; diferenças só nas breaking changes | _a preencher após a execução_ | _a preencher após a execução_ |
+| Fase 1: linguagem detectada | ✓ Python | ✓ JavaScript (Node.js) | _a preencher após a execução_ |
+| Fase 1: framework detectado | ✓ Flask 3.1.1 | ✓ Express 4 | _a preencher após a execução_ |
+| Fase 1: domínio descrito | ✓ e-commerce (produtos, usuários, pedidos) | ✓ LMS com checkout | _a preencher após a execução_ |
+| Fase 1: número de arquivos analisados | ✓ 4 | ✓ 3 | _a preencher após a execução_ |
+| Fase 2: relatório segue o template | ✓ | ✓ | _a preencher após a execução_ |
+| Fase 2: arquivo e linhas exatos | ✓ (conferidos por amostragem) | ✓ (todas as citações conferidas) | _a preencher após a execução_ |
+| Fase 2: ordenado CRITICAL a LOW | ✓ | ✓ | _a preencher após a execução_ |
+| Fase 2: mínimo de 5 findings | ✓ 18 | ✓ 17 | _a preencher após a execução_ |
+| Fase 2: APIs deprecated detectadas | ✓ busca feita, nenhuma no projeto | ✓ callbacks do `sqlite3` | _a preencher após a execução_ |
+| Fase 2: pausa antes da Fase 3 | ✓ | ✓ | _a preencher após a execução_ |
+| Fase 3: estrutura MVC | ✓ | ✓ | _a preencher após a execução_ |
+| Fase 3: configuração extraída | ✓ `config.py` + `.env.example` | ✓ `src/config/` + `.env.example` | _a preencher após a execução_ |
+| Fase 3: models criados | ✓ 5 models | ✓ 6 models | _a preencher após a execução_ |
+| Fase 3: views/routes separadas | ✓ 5 blueprints | ✓ 3 arquivos de rotas | _a preencher após a execução_ |
+| Fase 3: controllers com o fluxo | ✓ 5 controllers + 4 services | ✓ 3 controllers + 4 services | _a preencher após a execução_ |
+| Fase 3: error handling centralizado | ✓ `middlewares/error_handler.py` | ✓ `middlewares/errorHandler.js` | _a preencher após a execução_ |
+| Fase 3: entry point claro | ✓ `app.py` (`create_app`) | ✓ `src/server.js` | _a preencher após a execução_ |
+| Fase 3: aplicação inicia sem erros | ✓ | ✓ | _a preencher após a execução_ |
+| Fase 3: endpoints originais respondem | ✓ 19 rotas; diferenças só nas breaking changes | ✓ 3 rotas; diferenças só nas breaking changes | _a preencher após a execução_ |
 
 ### Logs e screenshots das aplicações rodando
 
@@ -288,7 +304,20 @@ WARNING middlewares.auth: Acesso negado à rota administrativa /admin/reset-db
 `GET /health` → `{"status": "ok", "database": "connected", "debug": false, "counts": {...}}`, sem
 `secret_key`.
 
-Projetos 2 e 3: _a preencher após a execução_.
+**Projeto 2** — boot da versão refatorada com segredos fictícios (banco em memória):
+
+```text
+[INFO] Frankenstein LMS rodando em http://127.0.0.1:3000
+[INFO] Processando pagamento: curso=2 usuario=2 cartao=****1111
+[INFO] Processando pagamento: curso=1 usuario=2 cartao=****0002
+[INFO] Processando pagamento: curso=1 usuario=3 cartao=****4444
+```
+
+O cartão sai mascarado e a chave do gateway não aparece; no original, o `console.log` do checkout
+imprimia o número completo e a chave. Sem `PAYMENT_GATEWAY_KEY`, o boot sai com
+`Falha ao iniciar: Variável de ambiente obrigatória ausente: PAYMENT_GATEWAY_KEY` e código 1.
+
+Projeto 3: _a preencher após a execução_.
 
 ### Observações por stack
 
@@ -300,7 +329,15 @@ Projetos 2 e 3: _a preencher após a execução_.
   diferenças são as breaking changes do relatório (`senha` fora de `/usuarios`, `secret_key` fora
   de `/health`, `/admin/*` com 401 sem token) e a busca com aspas, que dava 500 pela SQL injection
   e agora responde 200.
-- Node.js/Express (projeto 2): _a preencher após a execução_
+- Node.js/Express (projeto 2): a God class `AppManager` virou camadas com injeção pelo
+  composition root (`app.js`), separado do `server.js` que faz o `listen`. Os callbacks do
+  `sqlite3` ganharam um wrapper em Promise com async/await, e o checkout passou a gravar matrícula,
+  pagamento e auditoria numa transação serializada sobre a conexão `:memory:` única (cada conexão
+  `:memory:` seria um banco separado). O relatório financeiro trocou o N+1 (1 + C + 2M consultas)
+  por um LEFT JOIN único e agora sai em ordem estável por curso; no original a ordem dependia de
+  qual callback terminava primeiro. Em 9 chamadas iguais contra as duas versões, status,
+  content-type e corpo coincidem; `card` ou `pwd` numérico, que derrubavam o processo, agora
+  respondem 400. Senha com `crypto.scrypt` e salt, sem dependência nova.
 - Python/Flask com SQLAlchemy (projeto 3): _a preencher após a execução_
 
 ## Como Executar
@@ -381,8 +418,11 @@ cd ..
 python app.py &
 curl http://localhost:5000/health
 
-# Projeto 2 (porta 3000); exemplos de requisição em api.http
-npm start
+# Projeto 2 refatorado (porta 3000): PAYMENT_GATEWAY_KEY e ADMIN_TOKEN são obrigatórios.
+# Exemplos de requisição em api.http (as rotas admin pedem o header X-Admin-Token).
+cd ecommerce-api-legacy
+PAYMENT_GATEWAY_KEY=<chave-local> ADMIN_TOKEN=<token-local> npm start
+cd ..
 ```
 
 - Para encerrar no Windows, mate a árvore de processos (`taskkill //PID <pid> //T //F`), porque o
