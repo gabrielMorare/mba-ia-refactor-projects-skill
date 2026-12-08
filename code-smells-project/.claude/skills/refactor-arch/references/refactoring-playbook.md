@@ -72,6 +72,9 @@ module.exports = {
    application fail fast with a clear message at boot.
 3. Create `.env.example` with the variable names and placeholder values.
 4. Make sure `.env` is in `.gitignore`.
+5. A password that the seed creates for a user is a secret too: read it from an environment
+   variable (for example `SEED_USER_PASSWORD`); without it, generate a random one and never print
+   it. Never keep the old literal, and validate with a fictitious value.
 
 **Pitfalls**
 - Do not copy the old value into the example file or into the default.
@@ -167,7 +170,8 @@ ok = check_password_hash(stored, candidate)
 
 **Pitfalls**
 - Changing the algorithm without a migration locks every existing user out.
-- Seeds that hold plain passwords must hash them at insert time.
+- Seeds that hold plain passwords must hash them at insert time; the seed password itself
+  follows PT-02, step 5.
 
 ## PT-06 — Protect sensitive routes with real authentication
 
@@ -316,11 +320,21 @@ orders = db.session.scalars(
 - Keep the order and the shape of the response identical.
 - An `IN` list can be very long; chunk it if the driver has a limit.
 
-## PT-10 — Use async/await and a transaction for multi-step writes
+## PT-10 — Wrap multi-step writes in a transaction
 
 **Resolves:** AP-10
 
 **Before**
+```python
+def create_order(conn, user_id, product_ids):
+    cur = conn.execute("INSERT INTO orders (user_id) VALUES (?)", (user_id,))
+    conn.commit()
+    for product_id in product_ids:
+        conn.execute("INSERT INTO order_items (order_id, product_id) VALUES (?, ?)",
+                     (cur.lastrowid, product_id))
+        conn.commit()
+```
+
 ```javascript
 db.run('INSERT INTO orders ...', [id], function (err) {
   db.run('UPDATE stock ...', [qty], function (err2) {
@@ -330,6 +344,16 @@ db.run('INSERT INTO orders ...', [id], function (err) {
 ```
 
 **After**
+```python
+def create_order(conn, user_id, product_ids):
+    with conn:  # sqlite3: commits when the block ends, rolls back on an exception
+        cur = conn.execute("INSERT INTO orders (user_id) VALUES (?)", (user_id,))
+        for product_id in product_ids:
+            conn.execute("INSERT INTO order_items (order_id, product_id) VALUES (?, ?)",
+                         (cur.lastrowid, product_id))
+    return cur.lastrowid
+```
+
 ```javascript
 async function checkout(db, input) {
   await run(db, 'BEGIN');
@@ -347,22 +371,33 @@ async function checkout(db, input) {
 ```
 
 **Steps**
-1. Wrap the callback API in promises (a small `run`/`get`/`all` helper or a promise driver).
-2. Flatten the nesting with `await`, one step per line.
-3. Put the writes that must succeed together between `BEGIN` and `COMMIT`; roll back on error.
+1. List the writes that must succeed or fail together.
+2. Python: put them in one `with conn:` block (sqlite3) or in one session transaction
+   (`db.session.begin()`, or a single `commit()` with `rollback()` on error) and remove the
+   intermediate `commit()` calls.
+3. JavaScript with a callback driver: wrap the API in promises (a small `run`/`get`/`all` helper
+   or a promise driver), flatten the nesting with `await` (this also resolves the AP-18 finding
+   of the same handler) and put the writes between `BEGIN` and `COMMIT`; roll back on error.
 
 **Pitfalls**
 - Do not forget `ROLLBACK` in the failure path.
 - Parallel `await` calls on one connection can interleave inside the transaction; keep them
   sequential.
+- Do not change what a delete does to the children (cascade, orphans): data integrity is a
+  business rule (`mvc-guidelines.md`, section 11); the transaction only makes the existing steps
+  atomic.
 
 ## PT-11 — Turn off debug and bind safely
 
-**Resolves:** AP-11
+**Resolves:** AP-11, AP-22
 
 **Before**
 ```python
 app.run(host="0.0.0.0", port=5000, debug=True)
+```
+
+```javascript
+app.listen(port, () => logger.info('listening'));  // no host: every interface
 ```
 
 **After**
@@ -374,14 +409,21 @@ app.run(
 )
 ```
 
+```javascript
+// src/config/index.js: host: process.env.HOST || '127.0.0.1', port: Number(process.env.PORT) || 3000
+app.listen(config.port, config.host, () => logger.info('listening'));
+```
+
 **Steps**
 1. Read host, port and debug from the config; the defaults are the safe ones (loopback, no debug).
-2. Document the variables in `.env.example`.
-3. For validation, boot without the reloader so there is one process to stop.
+2. In Node.js pass the host to `listen`: without it the server binds every interface.
+3. Document the variables in `.env.example`.
+4. For validation, boot without the reloader so there is one process to stop.
 
 **Pitfalls**
 - Debug mode exposes an interactive console; never leave it on by default.
-- If the original really needs to listen on all interfaces, make it an explicit setting.
+- If the original really needs to listen on all interfaces (a container), make it an explicit
+  setting (`HOST=0.0.0.0`), not a literal.
 
 ## PT-12 — Handle errors in one central place
 
@@ -566,3 +608,161 @@ created = datetime.now(timezone.utc)
   an error, so convert both sides or store aware values consistently.
 - `db.session.get` returns `None` when missing, where `get_or_404` aborted: keep the 404 in
   the controller.
+
+## PT-18 — Validate input at the boundary
+
+**Resolves:** AP-19
+
+**Before**
+```python
+def create_product():
+    data = request.get_json()
+    if data["price"] < 0:          # "10" (a string) raises TypeError: 500
+        return jsonify({"error": "invalid price"}), 400
+```
+
+```javascript
+app.post('/api/checkout', (req, res) => {
+  const card = req.body.card;
+  if (!card) return res.status(400).send('Bad Request');
+  const approved = card.startsWith('4');   // a number in "card" throws: 500
+});
+```
+
+**After**
+```python
+# validators.py
+def require_number(data, field):
+    value = data.get(field) if isinstance(data, dict) else None
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValidationError(f"{field} must be a number")
+    return value
+
+# controllers/product_controller.py
+def create_product():
+    price = require_number(request.get_json(silent=True), "price")
+    if price < 0:
+        raise ValidationError("invalid price")
+```
+
+```javascript
+// src/validators/common.js
+function requireString(body, field) {
+  const value = body ? body[field] : undefined;
+  if (typeof value !== 'string' || value.trim() === '') {
+    throw new ValidationError(`${field} must be a non-empty string`);
+  }
+  return value;
+}
+
+// src/controllers/checkoutController.js
+const card = requireString(req.body, 'card');
+```
+
+**Steps**
+1. For each handler, list the fields it reads and what the code does with each one (compare,
+   convert, measure, call a method).
+2. Check type and shape before use, in the controller or in a validator it calls; reuse the
+   schema library the project already has (marshmallow, pydantic, joi, zod), otherwise write
+   small functions.
+3. Answer invalid input with the same 400 status and error format the API already uses for its
+   own validations (the central handler of PT-12 translates `ValidationError`).
+4. A request that answered 500 and now answers 400 is a breaking change: list it in the report
+   and apply it only when confirmed.
+
+**Pitfalls**
+- Check the type only; do not reject values the original accepted.
+- In Python `bool` is a subclass of `int`: exclude it from number checks.
+
+## PT-19 — Restrict CORS origins through configuration
+
+**Resolves:** AP-20
+
+**Before**
+```python
+CORS(app)
+```
+
+```javascript
+app.use(cors());
+```
+
+**After**
+```python
+# config.py: "*" when the variable is missing keeps the original behavior
+_origins = os.environ.get("CORS_ORIGINS", "*")
+CORS_ORIGINS = "*" if _origins == "*" else [o.strip() for o in _origins.split(",")]
+
+# app.py
+CORS(app, origins=settings.CORS_ORIGINS)
+```
+
+```javascript
+// src/config/index.js: '*' when the variable is missing keeps the original behavior
+const origins = process.env.CORS_ORIGINS || '*';
+const corsOrigins = origins === '*' ? '*' : origins.split(',').map((o) => o.trim());
+
+// src/app.js
+app.use(cors({ origin: config.corsOrigins }));
+```
+
+**Steps**
+1. Read the allowed origins from an environment variable (for example `CORS_ORIGINS`, comma
+   separated) and document it in `.env.example`.
+2. Keep the original behavior as the default; restricting it is a breaking change that needs
+   the user's confirmation.
+3. Never allow credentials together with any origin: when credentials are needed, require an
+   explicit list.
+
+**Pitfalls**
+- Some CORS libraries do not treat a `*` inside a list as a wildcard: pass the string itself.
+- Restricting origins breaks browser clients served from other hosts; servers calling the API
+  are not affected.
+
+## PT-20 — Remove unused imports and dead code
+
+**Resolves:** AP-21
+
+**Before**
+```python
+import os, sys, json
+from utils.helpers import format_date
+
+def summary(tasks):
+    return {"total": len(tasks)}
+
+def old_summary(tasks):        # no caller in the project
+    return {"count": len(tasks)}
+```
+
+```javascript
+const fs = require('fs');
+const { formatDate } = require('./utils');
+
+function total(items) { return items.length; }
+function oldTotal(items) { return items.reduce((n) => n + 1, 0); }  // no caller
+module.exports = { total };
+```
+
+**After**
+```python
+def summary(tasks):
+    return {"total": len(tasks)}
+```
+
+```javascript
+function total(items) { return items.length; }
+module.exports = { total };
+```
+
+**Steps**
+1. Confirm each name with the count test of AP-21 (`grep -cw`) and each dead function with a
+   search over the whole project.
+2. Remove it, or start using it when the report said so (a helper that duplicates a rule the
+   service now owns).
+3. Boot after the removal: a missing import fails at start or at the first call.
+
+**Pitfalls**
+- An import kept for its side effect (it registers models, routes or a plugin) is not unused.
+- Names used by reference (`getattr`, string-based routing, exports used by scripts or tests)
+  look dead to the count test; search the whole project before removing.
